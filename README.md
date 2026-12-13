@@ -18,7 +18,9 @@
 
 ## Install
 
-Daybook **0.5.1** targets Omarchy **4.6.1** with the stock clock on the bar and Python 3 installed. Calendar subscriptions and ICS exchange are optional. They require [one-time setup with uv and the pinned calendar lock](CALENDARS.md), including when upgrading from 0.5.0.
+Daybook **0.5.2** targets Omarchy **4.6.1** with the stock clock on the bar and Python 3 installed. Calendar subscriptions and ICS exchange are optional. They require [one-time setup with uv and the pinned calendar lock](CALENDARS.md), including when upgrading from 0.5.0.
+
+[What's new in 0.5.2](CHANGELOG.md): full-day shading, a live time marker, quieter holiday dots and a more spacious agenda.
 
 ```sh
 omarchy plugin install https://github.com/Foxems/omarchy-daybook.git --enable
@@ -36,7 +38,7 @@ Run `omarchy plugin remove foxems.daybook` and confirm the prompt. Omarchy resto
 
 Select a date and press **N** or click **+**. The editor takes titles literally, so “Friday dinner” stays on the day you choose.
 
-- **All day** keeps an entry pinned above the week timeline. Pick a color or let the tag set it. Existing untimed tasks appear here too.
+- **All day** keeps an entry pinned above the week timeline and shades all 24 hours behind timed appointments. Pick a color or let the tag set it. Existing untimed tasks appear here too.
 - **At a time** marks one moment without reserving an hour.
 - **Time range** takes a start and end on the same day. Type `930` or `09:30`, use the arrows for five-minute steps, or pick a 15, 30, 45, 60 or 90 minute duration.
 
@@ -74,7 +76,7 @@ Dates and times are local. Relative dates use **today**, not the currently brows
 - **Edit:** click a title to pin, duplicate, add notes or open an HTTPS link. Enter saves, Esc cancels. Closing the panel preserves a draft on that monitor until a shell reload.
 - **Repeat:** use the dropdown beside the repeat icon. Edits affect just one occurrence unless you select **From here**. End a series from there, or skip one occurrence with `×` and **Delete?**. Completing a single date leaves the series intact.
 - **Browse:** hover a date for a preview. Click the month heading to jump by month or year, **Week** to see the timeline, or **W** to toggle the week start. The dots preview up to three items. The timeline is a preview; the daily list shows all entries, including overlaps.
-- **Week:** scroll the hours while all-day entries stay visible. Overlaps sit side by side. Hover for full names and times, or click a day to see its agenda. The preview uses up to 64 entries per day.
+- **Week:** scroll the hours while all-day entries stay visible. A line marks the current minute in today's column. Overlaps sit side by side. Hover for full names and times, or click a day to see its agenda. The preview uses up to 64 entries per day.
 - **Organize:** use the tag dropdown beside Undo. Try `#work`, `#personal`, `#health`, `#finance`, `#important`, `#projects` or make your own. Enter `music #75aaff` in Settings to give `#music` a color.
 - **Personalize:** open the gear and scroll. Choose a default view, density, week numbers, weekend highlights, year progress and completion behavior. Optional holiday markers cover current Czech and US national dates, not regional or substitute days.
 
