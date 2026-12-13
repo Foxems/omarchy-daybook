@@ -1,10 +1,20 @@
-# Daybook
+<p align="center">
+  <img src="assets/hero.webp" width="100%" alt="Daybook — Omarchy Plugins No. 02 by Foxems">
+</p>
 
-**Omarchy Plugins No. 02 by Foxems** · A calendar you can write in, right under the clock.
+<p align="center">
+  <b>A calendar you can write in, right under the Omarchy clock.</b><br>
+  Schedule a coffee, check off a task or find out what you missed yesterday.
+</p>
 
-![Daybook with an example Monday agenda, week numbers and month markers](preview.png)
+<p align="center">
+  <a href="#install">Install</a> · <a href="#plan-your-day">Plan your day</a> · <a href="#controls">Controls</a> · <a href="#data-and-restore">Data and restore</a> · <a href="#development">Development</a>
+</p>
 
-Click Friday, type `14:30 Coffee with Eva`, press **Enter**. Click the circle when you're done. If plans change, click the title and put a new date at the start: `2027-01-08 14:30 Coffee with Eva`.
+<p align="center">
+  <a href="preview.png"><img src="preview.png" width="100%" alt="Daybook showing Monday the 14th with three appointments, a task and a completed item"></a><br>
+  <sub>Month view and daily agenda · Offscreen render with sample entries</sub>
+</p>
 
 ## Install
 
@@ -18,12 +28,16 @@ Daybook replaces `omarchy.clock` in its existing slot. Click the clock or use **
 
 ## Plan your day
 
+Click Friday, type `14:30 Coffee with Eva`, press **Enter**. Click the circle when you're done. If plans change, click the title and put a new date at the start: `2027-01-08 14:30 Coffee with Eva`.
+
 | View | What you'll see |
 | --- | --- |
 | Day | Timed plans first, then untimed tasks, then completed items. |
 | From here | Unfinished plans from the selected date onward, in date order. |
 | Overdue | Open entries dated before today. Nothing is moved automatically. |
 | Search | All dates, including completed items. Matches any part of a title. |
+
+## Controls
 
 - **Add:** type a title, optionally preceded by `YYYY-MM-DD` and/or a 24-hour time. Times are local labels, not alarms.
 - **Edit:** click a title. Press **Enter** to save or **Esc** to cancel. To reschedule, prefix the new date before the time.
@@ -39,6 +53,8 @@ Daybook replaces `omarchy.clock` in its existing slot. Click the clock or use **
 | `N` or Enter | Focus the input |
 | `A` / `/` | Toggle upcoming / search |
 | Esc | Cancel input, then close |
+
+<p align="center"><img src="assets/divider.svg" width="100%" alt=""></p>
 
 ## Data and restore
 
