@@ -12,6 +12,7 @@ with tempfile.TemporaryDirectory() as directory:
     for name in ("Commons", "Ui"):
         shutil.copytree(shell / name, work / name)
     shutil.copytree(repo / "i18n", work / "plugin/i18n")
+    shutil.copy(repo / "manifest.json",work / "plugin")
     for ext in ("*.qml", "*.js", "*.py"):
         for path in repo.glob(ext):
             shutil.copy(path, work / "plugin")
@@ -27,4 +28,6 @@ with tempfile.TemporaryDirectory() as directory:
     assert len(items) == 5 and items[-1]["done"] and items[0]["done"]
     if os.environ.get("PREVIEW"):
         shutil.copy(work / "preview.png", repo)
+        for name in ("week.png","settings.png"):
+            shutil.copy(work / name, repo / "assets")
     print("Daybook passed")

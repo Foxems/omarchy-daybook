@@ -152,10 +152,45 @@ function change(items, occurrence, replacement, future) {
 }
 
 // Build the calendar markers once per edit, not for every cell or cursor move.
-function indexDays(items) {
+function calendar(items, weeks, filter) {
   const days = {}
-  items.forEach(item => { days[item.day] = item.done ? (days[item.day] || 1) : 2 })
+  const first = weeks[0].days[0].key, last = weeks[5].days[6].key
+  for (const item of items) {
+    if (filter && item.category !== filter) continue
+    for (const event of occurrences(item,first,last,42)) {
+      const bucket = days[event.day] || (days[event.day] = [])
+      if (bucket.length < 64) bucket.push(event)
+    }
+  }
   return days
+}
+
+function schedule(items, today) {
+  const day = [], timed = []
+  let late = 0
+  const tomorrow = shift(today,1)
+  for (const item of items) {
+    if (item.done) continue
+    if (item.day < today && occurrences(item,item.day,shift(today,-1),1).length) late++
+    for (const event of occurrences(item,today,tomorrow,2)) {
+      if (event.day === today) day.push(event)
+      if (event.time) timed.push({event,at:Date.parse(event.day+"T"+event.time+":00")})
+    }
+  }
+  return {day,late,timed:timed.sort((a,b)=>a.at-b.at)}
+}
+
+function editText(item) {
+  return [item.time ? item.time + (item.end ? "-"+item.end : "") : "", item.title,
+    item.category ? "#"+item.category : "", item.priority ? "!"+item.priority : "",
+    item.remind >= 0 ? "~"+item.remind+"m" : "", item.until ? "until "+item.until : ""].filter(Boolean).join(" ")
+}
+
+function categoryColor(name, prefs, fallback) {
+  const colors = {work:"#75aaff",personal:"#69c893",health:"#bd9bf3",finance:"#e5bc5e",important:"#ff6969",projects:"#f2995b"}
+  if (!name) return fallback
+  const custom = (prefs.colors || {})[name]
+  return /^#[a-f0-9]{6}$/i.test(custom) ? custom : typeof colors[name] === "string" ? colors[name] : fallback
 }
 
 function rows(items, day, mode, query, filter) {
@@ -185,4 +220,4 @@ function rows(items, day, mode, query, filter) {
   })
 }
 
-if (typeof module !== "undefined") module.exports = { parse, decode, rows, indexDays, occurrences, change, shift, read }
+if (typeof module !== "undefined") module.exports = { parse, decode, rows, calendar, schedule, occurrences, change, shift, read }

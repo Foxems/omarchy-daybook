@@ -1,7 +1,7 @@
 const test = require("node:test")
 const assert = require("node:assert/strict")
 const calendar = require("../Model.js")
-const { parse, decode, rows, indexDays } = require("../Agenda.js")
+const { parse, decode, rows, schedule } = require("../Agenda.js")
 
 const day = "2028-02-29"
 test("dates and times are civil, including leap days", () => {
@@ -20,8 +20,8 @@ test("sort, filter and mark mixed days without changing stored order", () => {
   assert.deepEqual(indexes("late"), [2])
   assert.deepEqual(indexes("day"), [3, 1, 0, 4])
   assert.deepEqual(indexes("search", "BOOK"), [2, 1])
-  assert.equal(indexDays(items)[day], 2)
-  assert.equal(indexDays(items.slice(-1))[day], 1)
+  assert.equal(schedule(items,day).late, 1)
+  assert.equal(schedule(items,day).timed[0].event.title, "Coffee")
 })
 test("refuse unknown or corrupt state; preserve plain text and neutralize shared labels", () => {
   const title = '<img src="https://example.invalid/test">'

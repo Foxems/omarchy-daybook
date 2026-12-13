@@ -13,8 +13,6 @@ Panel {
   readonly property int weekStart: Model.normalizedWeekStart(setting("weekStartDay", null),
     Qt.locale(I18n.formatLocale).firstDayOfWeek)
 
-  Store { id: store }
-
   function toggleWeekStart() {
     const entry = Object.assign({}, settings, {
       id: moduleName, weekStartDay: Model.weekStartSettingName(Model.toggledWeekStart(weekStart))
@@ -25,8 +23,7 @@ Panel {
   }
 
   function open() {
-    store.start()
-    if (panel.loadedContent) panel.loadedContent.reset()
+    if (panel.loadedContent && !panel.loadedContent.composing) panel.loadedContent.reset()
     controller.show()
   }
   function toggle() { opened ? close() : open() }
@@ -38,11 +35,12 @@ Panel {
     bar: root.bar
     open: root.opened
     focusTarget: panel.loadedContent
-    contentWidth: panel.fittedContentWidth(Style.space(760))
+    contentWidth: panel.fittedContentWidth(Style.space(854))
     contentHeight: panel.fittedContentHeight(panel.loadedContentHeight)
     content: Planner {
       anchors.fill: parent
-      repository: store
+      repository: root.hostWidget.repository
+      minute: root.hostWidget.minute
       todayKey: Model.keyForDate(root.today)
       weekStart: root.weekStart
       onChangeStart: root.toggleWeekStart()

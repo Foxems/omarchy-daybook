@@ -2,6 +2,7 @@ import QtQuick
 import qs.Commons
 import qs.Ui
 import "Model.js" as Model
+import "Agenda.js" as Agenda
 
 // Date/time label for the bar, and the host for the calendar popup.
 //
@@ -14,6 +15,26 @@ BarWidget {
   Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
   property date displayDate: clock.date
+  property alias repository: store
+  Store { id: store; Component.onCompleted: start() }
+  readonly property string todayKey: Model.keyForDate(displayDate)
+  readonly property double minute: Math.floor(displayDate.getTime()/60000)*60000
+  readonly property var summary: Agenda.schedule(store.items,todayKey)
+  readonly property string suffix: {
+    const p = store.prefs
+    if (vertical) return ""
+    const parts = []
+    if (p.count && summary.day.length) parts.push("• " + I18n.formatNumber(summary.day.length))
+    if (p.overdue && summary.late) parts.push("! " + I18n.formatNumber(summary.late))
+    if (p.window) {
+      const upcoming = summary.timed.find(v => v.at >= minute)
+      if (upcoming && upcoming.at-minute <= p.window*60000) {
+        const label = p.private !== false ? upcoming.event.time : Model.safeLabel(upcoming.event.title.slice(0,24))
+        parts.push(label + " · " + I18n.formatNumber((upcoming.at-minute)/60000) + "m")
+      }
+    }
+    return parts.length ? "  " + parts.join("  ") : ""
+  }
 
   readonly property string configuredFormat: vertical
     ? setting("verticalFormat", "HH\n—\nmm")
@@ -165,7 +186,7 @@ BarWidget {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: root.vertical ? "" : root.displayText
+    text: root.vertical ? "" : root.displayText + root.suffix
     labelVisible: !root.vertical
     hasVisualContent: root.vertical ? root.verticalLines.length > 0 : text !== ""
     fixedHeight: root.vertical ? root.verticalLines.length * Style.bar.iconSlot : -1

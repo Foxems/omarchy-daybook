@@ -9,8 +9,8 @@ ShellRoot {
   TestEvent { id: events }
   FloatingWindow {
     visible: true
-    implicitWidth: 800
-    implicitHeight: 400
+    implicitWidth: 894
+    implicitHeight: 530
     Rectangle {
       id: frame
       anchors.fill: parent
@@ -18,7 +18,8 @@ ShellRoot {
       Plugin.Planner {
         id: planner
         anchors.centerIn: parent
-        width: 760
+        width: 854
+        minute: Date.parse("2026-12-14T09:07:00")
         height: implicitHeight
         repository: store
         todayKey: "2026-12-14"
@@ -55,7 +56,8 @@ ShellRoot {
           store.save(["09:30 Design review", "13:00 Lunch with Eva", "17:30 Climbing",
                       "Book train tickets", "Send meeting notes", "Pack for Prague"].map((title, i) => ({
             title: i < 3 ? title.slice(6) : title, time: i < 3 ? title.slice(0, 5) : "",
-            day: i === 5 ? "2026-12-18" : "2026-12-14", done: i === 4
+            day: i === 5 ? "2026-12-18" : "2026-12-14", done: i === 4,
+            category: ["work","personal","health","projects","work","personal"][i]
           })))
           break
         case 1:
@@ -96,8 +98,21 @@ ShellRoot {
           planner.switchMode("day")
           planner.modify(0, false)
           break
-        default:
+        case 7:
           check(store.items[0].done, "completed")
+          planner.reset()
+          planner.timeline = true
+          break
+        case 8:
+          frame.grabToImage(image => image.saveToFile(Quickshell.env("XDG_DATA_HOME") + "/week.png"))
+          break
+        case 9:
+          planner.settingsOpen = true
+          break
+        case 10:
+          frame.grabToImage(image => image.saveToFile(Quickshell.env("XDG_DATA_HOME") + "/settings.png"))
+          break
+        default:
           console.log("Daybook passed")
           Qt.quit()
         }
