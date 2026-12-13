@@ -89,6 +89,7 @@ ShellRoot {
           })))
           break
         case 1:
+          store.prefs = Object.assign({},store.prefs,{country:"CZ"})
           check(planner.entries.length === 5, "day")
           frame.grabToImage(image => image.saveToFile(Quickshell.env("XDG_DATA_HOME") + "/preview.png"))
           break
@@ -138,9 +139,14 @@ ShellRoot {
           planner.reset()
           planner.timeline = true
           break
-        case 8:
+        case 8: {
+          const marker = findItem(planner,"now-2026-12-14")
+          const travel = findItem(planner,"dayBand-week1")
+          check(marker.visible && !findItem(planner,"now-2026-12-15").visible, "today only")
+          check(Math.abs(marker.y-travel.height*(9*60+7)/1440) < 1, "current minute on 24-hour grid")
           frame.grabToImage(image => image.saveToFile(Quickshell.env("XDG_DATA_HOME") + "/week.png"))
           break
+        }
         case 9:
           store.items = store.items.slice(0,5)
           planner.settingsOpen = true

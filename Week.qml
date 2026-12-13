@@ -15,6 +15,7 @@ Column {
   readonly property int tagHeight: Style.space(20)
   readonly property int bannerHeight: Style.space(34)
   readonly property int headerHeight: Style.space(46)
+  readonly property date now: new Date(planner.minute)
   readonly property string firstDay: Agenda.shift(planner.selected,-((planner.date.getDay()-planner.weekStart+7)%7))
   readonly property var days: Array.from({length:7},(_,i)=>{
     const key = Agenda.shift(firstDay,i)
@@ -80,7 +81,15 @@ Column {
         Rectangle {
           width: parent.width
           height: root.headerHeight
-          color: header.selected ? Qt.alpha(root.planner.accent,0.13) : "transparent"
+          color: header.selected ? Qt.alpha(root.planner.accent,0.16) : "transparent"
+          Behavior on color { ColorAnimation { duration: Style.duration(100); easing.type: Easing.OutCubic } }
+          Rectangle {
+            visible: header.modelData.key === root.planner.todayKey
+            anchors.bottom: parent.bottom
+            width: parent.width
+            height: Style.space(2)
+            color: root.planner.accent
+          }
           Column {
             anchors.centerIn: parent
             spacing: Style.space(2)
@@ -113,7 +122,7 @@ Column {
             height: root.bannerHeight
             Rectangle {
               anchors.fill: parent
-              anchors.margins: Style.space(1)
+              anchors.topMargin: 1
               color: Qt.alpha(banner.tint, dayHit.containsMouse ? 0.46 : 0.23)
               Rectangle { width: Style.space(2); height: parent.height; color: banner.tint }
               Caption {
@@ -154,7 +163,7 @@ Column {
         width: root.width
         height: 1
         y: root.hour*index
-        color: root.planner.wash
+        color: Qt.alpha(root.planner.ink,0.095)
         Caption { y: Style.space(4); width: root.gutter; opacity: 0.65; text: Agenda.timeAt(parent.index*60) }
       }
     }
@@ -168,8 +177,9 @@ Column {
           readonly property string key: modelData.key
           width: root.unit
           height: 24*root.hour+root.tagHeight
-          color: root.planner.selected === key ? Qt.alpha(root.planner.accent,0.045) : "transparent"
-          Rectangle { width: 1; height: parent.height; color: root.planner.wash }
+          readonly property bool today: root.planner.todayKey === key
+          color: Qt.alpha(root.planner.accent,(today ? 0.05 : 0) + (root.planner.selected === key ? 0.055 : 0))
+          Rectangle { width: 1; height: parent.height; color: Qt.alpha(root.planner.ink,0.05) }
           // Keep the banners pinned; share the day behind timed appointments.
           Row {
             anchors.fill: parent
@@ -201,6 +211,7 @@ Column {
               readonly property var event: modelData.item
               readonly property color tint: Agenda.eventColor(event,root.planner.prefs,root.planner.accent)
               readonly property real laneWidth: column.width/modelData.count
+              readonly property bool verticalTitle: width < Style.space(38) && height >= Style.space(35)
               x: laneWidth*(I18n.rightToLeft ? modelData.count-1-modelData.lane : modelData.lane) + 1
               y: modelData.start*root.hour/60
               height: (modelData.end-modelData.start)*root.hour/60-1
@@ -216,13 +227,22 @@ Column {
               Column {
                 anchors.centerIn: parent
                 anchors.horizontalCenterOffset: block.event.end ? Style.space(1) : 0
-                width: Math.max(0,parent.width-Style.space(8))
+                rotation: block.verticalTitle ? -90 : 0
+                width: Math.max(0,(block.verticalTitle ? block.height : block.width)-Style.space(6))
                 spacing: Style.space(2)
-                Caption { width: parent.width; text: block.event.time; visible: block.width >= Style.space(38) && block.height >= Style.space(34) }
+                Caption {
+                  id: slotTime
+                  width: parent.width
+                  text: block.event.time
+                  opacity: 0.72
+                  visible: block.width >= Style.space(40) && block.height >= Style.space(36)
+                }
                 Caption {
                   width: parent.width
-                  text: block.width < Style.space(38) ? Array.from(block.event.title)[0].toUpperCase() : block.event.title
-                  font.bold: block.width < Style.space(38)
+                  text: block.event.title
+                  wrapMode: Text.WordWrap
+                  maximumLineCount: block.verticalTitle ? 1 : Math.max(1,Math.floor((block.height-Style.space(3)-(slotTime.visible ? slotTime.height+parent.spacing : 0))/slotTime.implicitHeight))
+                  font.bold: true
                   font.strikeout: block.event.done
                 }
               }
@@ -231,6 +251,22 @@ Column {
                 dayKey: column.key
                 detail: block.event.time + (block.event.end ? " – "+block.event.end : "") + "   " + block.event.title
               }
+            }
+          }
+          Rectangle {
+            visible: column.today
+            z: 1
+            objectName: "now-"+column.key
+            y: Math.round((root.now.getHours()+root.now.getMinutes()/60)*root.hour)
+            width: parent.width
+            height: Style.space(1)
+            color: root.planner.accent
+            Rectangle {
+              anchors.verticalCenter: parent.verticalCenter
+              width: Style.space(5)
+              height: width
+              radius: width/2
+              color: root.planner.accent
             }
           }
         }

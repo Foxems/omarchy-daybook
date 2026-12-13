@@ -61,7 +61,7 @@ PanelKeyCatcher {
   readonly property int completed: entries.filter(r => r.item.done).length
   readonly property var visibleEntries: mode === "day" && !expanded && prefs.collapse !== false && completed
     ? entries.filter(r => !r.item.done) : entries
-  readonly property int timeWidth: Style.space(visibleEntries.some(row => row.item.end) ? 86 : 55)
+  readonly property int timeWidth: Style.space(visibleEntries.some(row => row.item.end) ? 86 : 65)
   readonly property var currentRow: keyboardList ? visibleEntries[list.currentIndex] : null
   readonly property var overdue: prefs.showLate !== false && summary.late ? Agenda.rows(repository.items,todayKey,"late","",filter) : []
   readonly property var lateRows: mode === "day" && selected === todayKey ? overdue : []
@@ -305,10 +305,21 @@ PanelKeyCatcher {
         Chip { label: "+10"; onClicked: { root.step(0,120); root.picking = true } }
       }
       Loader {
+        id: weekView
         Layout.fillHeight: true
         Layout.fillWidth: true
         active: root.timeline
         visible: active
+        onLoaded: weekReveal.restart()
+        NumberAnimation {
+          id: weekReveal
+          target: weekView
+          property: "opacity"
+          from: 0.75
+          to: 1
+          duration: Style.duration(140)
+          easing.type: Easing.OutCubic
+        }
         sourceComponent: Week { planner: root }
       }
       Grid {
@@ -342,21 +353,28 @@ PanelKeyCatcher {
               anchors.fill: parent
               anchors.margins: Style.space(2)
               radius: Style.cornerRadius
-              color: cell.chosen ? root.accent : pointer.containsMouse ? root.wash :
-                cell.day && cell.day.today ? Qt.alpha(root.accent,0.12) : "transparent"
+              color: cell.chosen ? Qt.alpha(root.accent,0.24) : pointer.containsMouse ? root.wash : "transparent"
+              Behavior on color { ColorAnimation { duration: Style.duration(100); easing.type: Easing.OutCubic } }
               border.width: cell.day && (cell.day.today || root.destination === cell.day.key) ? 1 : 0
               border.color: root.accent
+            }
+            Rectangle {
+              visible: !cell.col && root.prefs.numbers !== false
+              anchors.right: parent.right
+              width: 1
+              height: parent.height
+              color: root.wash
             }
             Label {
               anchors.centerIn: parent
               anchors.verticalCenterOffset: cell.day ? -Style.space(3) : 0
-              font.pixelSize: cell.day ? root.fonts.subtitle : root.fonts.bodySmall
+              font.pixelSize: cell.day ? root.fonts.subtitle : cell.col ? root.fonts.bodySmall : root.fonts.caption
               font.bold: cell.chosen || !!cell.day && cell.day.today
               text: cell.day ? I18n.formatNumber(cell.day.day)
                 : cell.rowNumber ? root.prefs.numbers === false ? "" : I18n.formatNumber(root.weeks[cell.rowNumber - 1].week)
                 : cell.col ? root.locale.dayName((root.weekStart + cell.col - 1) % 7, Locale.ShortFormat) : "W"
               opacity: cell.day ? (cell.day.inMonth ? 1 : 0.4) : cell.col ? 0.8 : 0.55
-              color: cell.chosen ? Commons.Color.background : cell.day && cell.day.today ? root.accent :
+              color: cell.chosen ? root.ink : cell.day && cell.day.today ? root.accent :
                 cell.day && cell.day.weekend && root.prefs.weekends !== false ? root.softAccent : root.ink
             }
             Row {
@@ -369,7 +387,7 @@ PanelKeyCatcher {
                 width: Style.space(cell.compact ? 3 : 5)
                 height: width
                 radius: width/2
-                color: cell.chosen ? Commons.Color.background : root.softAccent
+                color: root.softAccent
               }
               Repeater {
                 model: cell.bucket.slice(0,3)
@@ -379,7 +397,7 @@ PanelKeyCatcher {
                   height: width
                   radius: width/2
                   opacity: modelData.done ? 0.4 : 1
-                  color: cell.chosen ? Commons.Color.background : Agenda.eventColor(modelData,root.prefs,root.accent)
+                  color: Agenda.eventColor(modelData,root.prefs,root.accent)
                 }
               }
             }
@@ -547,7 +565,12 @@ PanelKeyCatcher {
           }
           Chip {
             visible: root.mode === "day" && root.entries.length > 0
-            label: (root.expanded ? "− " : "+ ") + I18n.formatNumber(root.completed) + " / " + I18n.formatNumber(root.entries.length)
+            label: "󰗡  " + I18n.formatNumber(root.completed) + " / " + I18n.formatNumber(root.entries.length) +
+              (canExpand ? root.expanded ? "  󰅃" : "  󰅀" : "")
+            readonly property bool canExpand: root.completed > 0 && root.prefs.collapse !== false
+            chosen: root.completed === root.entries.length
+            enabled: canExpand
+            opacity: 1
             onClicked: root.expanded = !root.expanded
           }
         }
@@ -560,6 +583,7 @@ PanelKeyCatcher {
             height: parent.height
             width: parent.width * root.completed / Math.max(1,root.entries.length)
             color: root.accent
+            Behavior on width { NumberAnimation { duration: Style.duration(150); easing.type: Easing.OutCubic } }
           }
         }
         Label {
@@ -650,110 +674,135 @@ PanelKeyCatcher {
           Column {
             anchors.centerIn: parent
             visible: !list.count && root.repository.ready
-            spacing: Style.space(10)
+            spacing: Style.space(12)
             OpticalGlyph {
               anchors.horizontalCenter: parent.horizontalCenter
               width: Style.space(30)
               height: width
               paintedSize: Style.space(25)
               fontSize: root.fonts.display
-              text: root.mode === "search" ? "󰍉" : root.completed ? "󰱄" : "󰭦"
-              color: root.ink
-              opacity: 0.45
+              text: root.mode === "search" ? "󰍉" : root.completed ? "󰱄" : "󱨰"
+              color: root.softAccent
+              opacity: 0.76
             }
             Label {
+              anchors.horizontalCenter: parent.horizontalCenter
               opacity: 0.75
               text: tr.t(root.mode === "search" ? "missing" : root.completed ? "finished" : "empty")
             }
           }
-          delegate: RowLayout {
+          delegate: Rectangle {
             id: line
             required property var modelData
             readonly property var entry: modelData.item
+            readonly property color tint: Agenda.eventColor(entry,root.prefs,root.accent)
+            readonly property bool highlighted: rowHover.hovered || (root.keyboardList && ListView.isCurrentItem)
+            HoverHandler { id: rowHover }
             width: list.width
             height: Style.space(root.mode === "day" ? root.prefs.compact ? 32 : 42 : 50)
-            spacing: Style.space(6)
-            Chip {
-              icon: line.entry.external ? "󰏌" : line.entry.done ? "󰗡" : "󰝦"
-              description: tr.t(line.entry.external ? "readOnly" : line.entry.done ? "reopen" : "complete")
-              enabled: !line.entry.external
-              chosen: line.entry.done
-              onClicked: root.modify(line.modelData.index, false,line.entry)
-            }
-            Rectangle {
-              implicitWidth: Style.space(3)
-              implicitHeight: Style.space(19)
-              color: Agenda.eventColor(line.entry,root.prefs,root.accent)
-            }
-            Item {
-              Layout.fillWidth: true
-              Layout.fillHeight: true
-              Layout.leftMargin: Style.space(4)
-              Column {
-                width: parent.width
-                anchors.verticalCenter: parent.verticalCenter
-                Label {
-                  visible: root.mode !== "day"
-                  text: new Date(line.entry.day + "T12:00:00").toLocaleDateString(root.locale, "ddd d MMM yyyy")
-                  font.pixelSize: root.fonts.bodySmall
-                  opacity: 0.7
-                }
-                RowLayout {
+            radius: Style.cornerRadius
+            color: rowHover.hovered ? Qt.alpha(root.ink,0.05) : "transparent"
+            Behavior on color { ColorAnimation { duration: Style.duration(100); easing.type: Easing.OutCubic } }
+            RowLayout {
+              anchors.fill: parent
+              spacing: Style.space(6)
+              Chip {
+                icon: line.entry.external ? "󰏌" : line.entry.done ? "󰗡" : "󰝦"
+                description: tr.t(line.entry.external ? "readOnly" : line.entry.done ? "reopen" : "complete")
+                enabled: !line.entry.external
+                chosen: line.entry.done
+                onClicked: root.modify(line.modelData.index, false,line.entry)
+              }
+              Rectangle {
+                implicitWidth: Style.space(3)
+                implicitHeight: Style.space(19)
+                color: line.tint
+              }
+              Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.leftMargin: Style.space(4)
+                Column {
                   width: parent.width
-                  spacing: Style.space(10)
+                  anchors.verticalCenter: parent.verticalCenter
                   Label {
-                    Layout.preferredWidth: root.timeWidth
+                    visible: root.mode !== "day"
+                    text: new Date(line.entry.day + "T12:00:00").toLocaleDateString(root.locale, "ddd d MMM yyyy")
                     font.pixelSize: root.fonts.bodySmall
-                    color: line.entry.time ? root.softAccent : root.ink
-                    opacity: line.entry.time ? 1 : 0.8
-                    text: line.entry.time ? line.entry.time + (line.entry.end ? "–"+line.entry.end : "") : tr.t("allDay")
+                    opacity: 0.7
                   }
-                  Label {
-                    Layout.fillWidth: true
-                    text: (line.entry.pin ? "󰐃 " : "") + (line.entry.repeat ? "󰑖 " : "") + (line.entry.priority === "high" ? "! " : "") + line.entry.title
-                    color: line.entry.priority === "high" ? Commons.Color.urgent : root.ink
-                    font.bold: !!line.entry.pin
-                    font.strikeout: line.entry.done
-                    opacity: line.entry.done ? 0.55 : 1
+                  RowLayout {
+                    width: parent.width
+                    spacing: Style.space(10)
+                    Item {
+                      Layout.preferredWidth: root.timeWidth
+                      implicitHeight: Style.space(19)
+                      Rectangle {
+                        visible: !line.entry.time
+                        width: Math.min(parent.width,timeLabel.implicitWidth + Style.space(10))
+                        height: parent.height
+                        radius: Style.cornerRadius
+                        color: Qt.alpha(line.tint,0.16)
+                      }
+                      Label {
+                        id: timeLabel
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: line.entry.time ? 0 : Style.space(5)
+                        width: parent.width-x
+                        font.pixelSize: root.fonts.bodySmall
+                        color: line.entry.time ? root.softAccent : root.ink
+                        text: line.entry.time ? line.entry.time + (line.entry.end ? "–"+line.entry.end : "") : tr.t("allDay")
+                      }
+                    }
+                    Label {
+                      Layout.fillWidth: true
+                      text: (line.entry.pin ? "󰐃 " : "") + (line.entry.repeat ? "󰑖 " : "") + (line.entry.priority === "high" ? "! " : "") + line.entry.title
+                      color: line.entry.priority === "high" ? Commons.Color.urgent : root.ink
+                      font.bold: !!line.entry.pin
+                      font.strikeout: line.entry.done
+                      opacity: line.entry.done ? 0.55 : 1
+                    }
                   }
                 }
-              }
-              MouseArea {
-                objectName: "drag-"+line.entry.title
-                anchors.fill: parent
-                hoverEnabled: true
-                Loader {
+                MouseArea {
+                  objectName: "drag-"+line.entry.title
                   anchors.fill: parent
-                  active: parent.containsMouse && !parent.pressed
-                  sourceComponent: PanelToolTip {
-                    visible: true
-                    width: Math.min(implicitWidth,Style.space(310))
-                    text: Model.safeLabel([line.entry.title,line.entry.location,line.entry.notes].filter(Boolean).join("\n"))
+                  hoverEnabled: true
+                  Loader {
+                    anchors.fill: parent
+                    active: parent.containsMouse && !parent.pressed
+                    sourceComponent: PanelToolTip {
+                      visible: true
+                      width: Math.min(implicitWidth,Style.space(310))
+                      text: Model.safeLabel([line.entry.title,line.entry.location,line.entry.notes].filter(Boolean).join("\n"))
+                    }
                   }
+                  cursorShape: Qt.PointingHandCursor
+                  drag.target: ghost
+                  onPressed: mouse => {
+                    const pt = mapToItem(root,mouse.x,mouse.y)
+                    ghost.x = pt.x; ghost.y = pt.y
+                  }
+                  onPositionChanged: mouse => {
+                    if (!drag.active || root.composing || !calendar.visible || line.entry.external) return
+                    root.dragging = line.entry
+                    root.dropAt(ghost)
+                  }
+                  onReleased: if (root.dragging) root.finishDrag()
+                  onCanceled: { root.dragging = null; root.destination = "" }
+                  onClicked: if (!drag.active) root.edit(line.modelData.index,line.entry)
                 }
-                cursorShape: Qt.PointingHandCursor
-                drag.target: ghost
-                onPressed: mouse => {
-                  const pt = mapToItem(root,mouse.x,mouse.y)
-                  ghost.x = pt.x; ghost.y = pt.y
-                }
-                onPositionChanged: mouse => {
-                  if (!drag.active || root.composing || !calendar.visible || line.entry.external) return
-                  root.dragging = line.entry
-                  root.dropAt(ghost)
-                }
-                onReleased: if (root.dragging) root.finishDrag()
-                onCanceled: { root.dragging = null; root.destination = "" }
-                onClicked: if (!drag.active) root.edit(line.modelData.index,line.entry)
               }
-            }
-            Chip {
-              visible: !line.entry.external
-              chosen: root.deleting === line.entry.id + ":" + line.entry.day
-              icon: chosen ? "" : "󰅖"
-              label: chosen ? tr.t("delete") : ""
-              description: tr.t("delete")
-              onClicked: root.modify(line.modelData.index, true,line.entry)
+              Chip {
+                visible: !line.entry.external
+                chosen: root.deleting === line.entry.id + ":" + line.entry.day
+                opacity: line.highlighted || chosen ? 1 : 0
+                enabled: line.highlighted || chosen
+                icon: chosen ? "" : "󰅖"
+                label: chosen ? tr.t("delete") : ""
+                description: tr.t("delete")
+                onClicked: root.modify(line.modelData.index, true,line.entry)
+              }
             }
           }
         }
