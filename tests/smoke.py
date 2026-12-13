@@ -12,7 +12,7 @@ with tempfile.TemporaryDirectory() as directory:
     for name in ("Commons", "Ui"):
         shutil.copytree(shell / name, work / name)
     shutil.copytree(repo / "i18n", work / "plugin/i18n")
-    for ext in ("*.qml", "*.js"):
+    for ext in ("*.qml", "*.js", "*.py"):
         for path in repo.glob(ext):
             shutil.copy(path, work / "plugin")
     shutil.copy(repo / "tests/Smoke.qml", work / "shell.qml")

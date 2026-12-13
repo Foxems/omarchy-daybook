@@ -3,25 +3,31 @@ import Quickshell
 import Quickshell.Io
 import "Agenda.js" as Agenda
 
-FileView {
+Item {
   id: store
   property var items: []
+  property var prefs: ({})
+  property string raw: ""
+  property var previous: null
+  property string status: ""
+  signal committed()
   property bool ready: false
   property bool failed: false
   property var pending: null
   property string location: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/omarchy-daybook.json"
 
   function start() {
-    if (!path) path = location
+    if (!file.path) file.path = location
+    else if (!pending) file.reload()
   }
-  atomicWrites: true
-  printErrors: false
-  watchChanges: true
-  onFileChanged: if (!pending) reload()
-  onLoaded: {
-    if (pending) return
+  function accept(value) {
+    if (ready && raw === value) return
     try {
-      items = Agenda.decode(text())
+      const data = value === "" ? {items: [], prefs: {}} : Agenda.read(value)
+      previous = null
+      raw = value
+      items = data.items
+      prefs = data.prefs
       ready = true
       failed = false
     } catch (error) {
@@ -29,24 +35,65 @@ FileView {
       failed = true
     }
   }
-  onLoadFailed: error => {
-    ready = error === FileViewError.FileNotFound && !items.length
-    failed = !ready
+  FileView {
+    id: file
+    printErrors: false
+    watchChanges: true
+    onFileChanged: if (!store.pending) reload()
+    onLoaded: {
+      if (store.pending) return
+      if (text()) store.accept(text())
+      else { store.ready = false; store.failed = true }
+    }
+    onLoadFailed: error => {
+      if (error === FileViewError.FileNotFound && !store.raw) store.accept("")
+      else { store.ready = false; store.failed = true }
+    }
   }
-  function save(next) {
-    if (!ready || pending || next.length > 5000) return false
-    pending = next
-    setText(JSON.stringify({ version: 1, items: next }) + "\n")
+  function run(request) {
+    if (pending) return false
+    status = ""
+    pending = request
+    io.running = true
     return true
   }
-  onSaved: {
-    items = pending
-    pending = null
-    failed = false
+  function save(next, options) {
+    if (!ready || pending || next.length > 5000) return false
+    const text = JSON.stringify({version: 2, items: next.map(v => v.id ? v : Object.assign({id: Agenda.uid()},v)), prefs: options || prefs}) + "\n"
+    try { Agenda.read(text) } catch (error) { status = "invalid"; return false }
+    return run({op:"save", expected: Qt.md5(raw), text})
   }
-  onSaveFailed: {
-    pending = null
-    failed = true
-    ready = false
+  function configure(key,value) {
+    const next = Object.assign({},prefs)
+    next[key] = value
+    return save(items,next)
+  }
+  function undo() {
+    if (previous) save(previous.items,previous.prefs)
+  }
+  Process {
+    id: io
+    command: ["python3","-B",decodeURIComponent(String(Qt.resolvedUrl("daybook.py")).replace(/^file:\/\//,""))]
+    stdinEnabled: true
+    onStarted: write(JSON.stringify(store.pending)+"\n")
+    stdout: StdioCollector { id: output }
+    onExited: code => {
+      const request = store.pending
+      store.pending = null
+      const response = output.text.trim()
+      if (code || !response) store.status = "failure"
+      else if (request.op === "save" && response === "saved") {
+        const old = {items: store.items,prefs: store.prefs}
+        store.accept(request.text)
+        store.previous = old
+        store.committed()
+      } else if (request.op === "restore" || request.op === "previous") {
+        try {
+          const data = Agenda.read(response)
+          Qt.callLater(() => store.save(data.items,data.prefs))
+        } catch (error) { store.status = "invalid" }
+      } else store.status = response
+      file.reload()
+    }
   }
 }

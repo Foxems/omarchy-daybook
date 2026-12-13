@@ -29,7 +29,31 @@ test("refuse unknown or corrupt state; preserve plain text and neutralize shared
   const encode = x => JSON.stringify({ version: 1, items: [x] })
   assert.equal(decode(encode(item))[0].title, title)
   assert.ok(!calendar.safeLabel(title).includes("<"))
-  assert.throws(() => decode('{"version":2,"items":[]}'))
+  assert.throws(() => decode('{"version":3,"items":[]}'))
   assert.throws(() => decode(encode({ ...item, done: 1 })))
   assert.throws(() => decode(encode({ ...item, day: "2026-04-31" })))
+})
+
+test("quick add resolves relative dates and rejects reversed durations", () => {
+  const base = "2026-12-13"
+  assert.equal(parse("Tomorrow 15:00 Dentist", day, false, base).day,"2026-12-14")
+  assert.equal(parse("Friday 18:30 Dinner", base,false).day,"2026-12-18")
+  assert.equal(parse("In 3 days Rent", base,false).day,"2026-12-16")
+  assert.deepEqual(parse("Every Monday 9:00-10:15 Review #Work !high ~15m", base,false),
+    {day:"2026-12-14",time:"09:00",end:"10:15",repeat:"week",title:"Review",category:"work",priority:"high",remind:15,done:false})
+  assert.equal(parse("11:00-10:00 Coffee",base,false), null)
+})
+
+test("series jump across gaps and support skipping, detaching and splitting", () => {
+  const {occurrences,change} = require("../Agenda.js")
+  const item = {...parse("Every month Bills","2026-01-31",false),id:"bill"}
+  const dates = series => occurrences(series,item.day,"2026-05-31",10).map(v=>v.day)
+  assert.deepEqual(dates(item),["2026-01-31","2026-03-31","2026-05-31"])
+  const march = {...item,day:"2026-03-31"}
+  const [rest,done] = change([item],march,{...march,done:true},false)
+  assert.deepEqual(dates(rest),["2026-01-31","2026-05-31"])
+  assert.equal(done.repeat,undefined)
+  assert.notEqual(done.id,item.id)
+  assert.deepEqual(dates(change([item],march,null,true)[0]),["2026-01-31"])
+  assert.equal(occurrences({...item,repeat:"day"},"2099-04-01","2099-04-30",1)[0].day,"2099-04-01")
 })
