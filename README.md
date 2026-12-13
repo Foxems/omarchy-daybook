@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="#install">Install</a> · <a href="#plan-your-day">Plan your day</a> · <a href="#controls">Controls</a> · <a href="#data-and-restore">Data and restore</a> · <a href="#development">Development</a>
+  <a href="#install">Install</a> · <a href="#plan-your-day">Quick add</a> · <a href="#controls">Controls</a> · <a href="#reminders">Reminders</a> · <a href="CALENDARS.md">Calendar sync</a> · <a href="#data-and-restore">Backups</a>
 </p>
 
 <p align="center">
@@ -18,7 +18,7 @@
 
 ## Install
 
-For Omarchy **4.6.1** with the stock clock on the bar. A private checkout requires Git access to this repository.
+Daybook **0.4.0** targets Omarchy **4.6.1** with the stock clock on the bar and Python 3 installed. A private checkout requires Git access to this repository.
 
 ```sh
 omarchy plugin install https://github.com/Foxems/omarchy-daybook.git --enable
@@ -26,24 +26,44 @@ omarchy plugin install https://github.com/Foxems/omarchy-daybook.git --enable
 
 Daybook replaces `omarchy.clock` in its existing slot. Click the clock or use **Super + Ctrl + Alt + D**. Right-click still cycles formats; middle-click opens time zones. The stock clock's hidden life-expectancy editor isn't included.
 
+Already installed? Run `omarchy plugin update foxems.daybook`. Open the gear to check the running version. A second version after an arrow means the manifest on disk is newer or different; reload the shell if needed. The first save upgrades a v1 agenda and keeps the old file as a previous version.
+
 ## Plan your day
 
-Click Friday, type `14:30 Coffee with Eva`, press **Enter**. Click the circle when you're done. If plans change, click the title and put a new date at the start: `2027-01-08 14:30 Coffee with Eva`.
+Click a date, press `N` and type. Check the preview before **Enter**. No cloud or language model is involved.
+
+| Try this | Result |
+| --- | --- |
+| `Tomorrow 14:30 Coffee #personal` | Tomorrow at 14:30 in Personal |
+| `Friday 18:30 Dinner` | Next Friday, even when today is Friday |
+| `In 3 days Pay rent !high` | High priority, three days from today |
+| `Every Monday 9:00-10:15 Review #work ~10m` | Weekly meeting with a ten-minute reminder |
+| `Every 2 weeks Water plants until 2027-12-31` | Every other week from the selected day, inclusive end date |
+| `2027-01-08 14:30 Dentist ~90m` | Explicit date with a 90-minute reminder |
+
+Dates and times are local. Relative dates use **today**, not the currently browsed month. English prefixes, `dnes` and `zítra` are recognized. Use `every day`, `every weekday`, `every week`, `every month` or `every year`. Nonexistent dates are skipped, not moved to the last day of a month. A duration must end on the same date. Use one category, one priority (`!high`, `!normal`, `!low`) and one reminder per entry.
+
+<p align="center">
+  <a href="assets/week.png"><img src="assets/week.png" width="49%" alt="A scrollable week timeline with appointments"></a>
+  <a href="assets/edit.png"><img src="assets/edit.png" width="49%" alt="Editing the time, repeat rule, notes and reminder"></a><br>
+  <sub>Week timeline · Quick editor</sub>
+</p>
 
 | View | What you'll see |
 | --- | --- |
-| Day | Timed plans first, then untimed tasks, then completed items. |
-| From here | Unfinished plans from the selected date onward, in date order. |
-| Overdue | Open entries dated before today. Nothing is moved automatically. |
-| Search | All dates, including completed items. Matches any part of a title. |
+| Day | Today's countdown, progress and first overdue task. Pins and priority come before time. Click the progress count to expand completed items. |
+| From here | Upcoming open plans, including the next four occurrences per series. |
+| Overdue | Open entries before today, oldest outstanding date per local series. |
+| Search | Search titles and notes, including completed items. One result per stored entry or series. |
 
 ## Controls
 
-- **Add:** type a title, optionally preceded by `YYYY-MM-DD` and/or a 24-hour time. Times are local labels, not alarms.
-- **Edit:** click a title. Press **Enter** to save or **Esc** to cancel. To reschedule, prefix the new date before the time.
-- **Complete:** click the circle. Click the check to reopen. A dim mark under a date means everything on it is done.
-- **Delete:** click `×`, then **Delete?** to confirm.
-- **Browse:** click a date, scroll over the grid to change months, or click **W** to switch Monday/Sunday starts. The year meter follows the selected date.
+- **Reschedule:** drag a title onto a date or edit the date prefix. Click `↶` to undo the last local change. Undo is in memory, not a permanent history.
+- **Edit:** click a title to pin, duplicate, add notes or open an HTTPS link. Enter saves, Esc cancels. Closing the panel preserves a draft on that monitor until a shell reload.
+- **Repeat:** click the repeat chip to cycle rules. Edits affect just one occurrence unless you select **From here**. End a series from there, or skip one occurrence with `×` and **Delete?**. Completing a single date leaves the series intact.
+- **Browse:** hover a date for a preview. Click the month heading to jump by month or year, **Week** to see the timeline, or **W** to toggle the week start. The dots preview up to three items. The timeline is a preview; the daily list shows all entries, including overlaps.
+- **Organize:** `#` cycles active categories. Try `#work`, `#personal`, `#health`, `#finance`, `#important`, `#projects` or make your own. Enter `music #75aaff` in Settings to give `#music` a color.
+- **Personalize:** open the gear and scroll. Choose a default view, density, week numbers, weekend highlights, year progress and completion behavior. Optional holiday markers cover current Czech and US national dates, not regional or substitute days.
 
 | Key outside the editor | Action |
 | --- | --- |
@@ -52,15 +72,32 @@ Click Friday, type `14:30 Coffee with Eva`, press **Enter**. Click the circle wh
 | `T` / `W` | Today / toggle week start |
 | `N` or Enter | Focus the input |
 | `A` / `/` | Toggle upcoming / search |
+| `V` / `U` | Toggle week view / undo |
+| `G` | Toggle list navigation. Up/down select, Enter edits, `C` checks off, `X` twice deletes. |
 | Esc | Cancel input, then close |
 
 <p align="center"><img src="assets/divider.svg" width="100%" alt=""></p>
 
+## Reminders
+
+Click the clock chip on a timed entry for **off / at start / 5 / 10 / 15 / 30 / 60 minutes**, or add `~45m` for a custom lead of up to one week. Set a default for new events in the gear. No alerts are enabled by default.
+
+Daybook uses the bar clock, not an extra polling service. While the widget is enabled, due alerts are delivered in batches of up to five per minute. On wake or restart it catches up on the last 24 hours. **Snooze** uses your preferred 5, 10, 15 or 30 minutes. **Done** completes just that occurrence. Delivery history is shared across monitors. Times follow the current time zone.
+
+The clock can show the remaining count, overdue count, and the next event within a configurable window. All three indicators start off. Titles are hidden in notifications and clock indicators unless you turn privacy off.
+
+<p align="center">
+  <a href="assets/settings.png"><img src="assets/settings.png" width="78%" alt="Settings for appearance, agenda, reminders and clock"></a><br>
+  <sub>Settings · <a href="assets/narrow.png">View the narrow light layout</a></sub>
+</p>
+
 ## Data and restore
 
-Entries live in `$XDG_DATA_HOME/omarchy-daybook.json` (normally `~/.local/share/omarchy-daybook.json`), **not** in the plugin repository. Back up that file. It is plain JSON, not encrypted. Quit the shell before manually restoring a backup. Don't edit the file concurrently: atomic replacement isn't multi-writer synchronization.
+Entries and preferences live in `$XDG_DATA_HOME/omarchy-daybook.json` (normally `~/.local/share/omarchy-daybook.json`), **not** in the plugin repository. The `.alerts` sidecar records delivery and snoozes. Data and backups are local plain text, not encrypted. Daybook reads the agenda on startup and watches for changes. Short-lived Python helpers lock and compare the saved revision before atomic replacement. A conflict leaves the newer file intact.
 
-The plugin uses no network, external calendar, background helper or notification service. It reads the agenda on first open, watches for changes, and uses the clock's own tick. Limits: 5,000 entries and 180 characters per title. Unknown or malformed data blocks writes instead of resetting the file. English and Czech labels are included.
+**Settings → Open data folder** opens `$XDG_DATA_HOME/daybook/`. Three previous versions rotate on save. **Save named backup** writes `backup.json` separately. Restore either that snapshot or the previous version after confirmation. If a malformed agenda blocks writes, quit the shell and keep a copy of the damaged file before manually restoring a valid backup.
+
+Limits: 5,000 stored entries, 180 characters per title, 500 per note. English and Czech labels are included. [Optional ICS exchange, subscriptions, CalDAV, Nextcloud and Google setup](CALENDARS.md) uses a separate adapter. No network access is required for local planning.
 
 ```sh
 omarchy plugin disable foxems.daybook   # restore the built-in clock; keep entries
@@ -73,7 +110,12 @@ omarchy plugin enable foxems.daybook    # switch back
 omarchy plugin validate "$PWD"
 omarchy agent look plugin "$PWD"
 node --test tests/model.test.cjs
-python tests/smoke.py
+python tests/storage.py
+BENCH=1 python tests/smoke.py
+NARROW=1 python tests/smoke.py
+# With the optional packages cached (see CALENDARS.md):
+EXCHANGE=1 python tests/smoke.py
+uv run --offline --no-project --with icalendar==6.3.2 python -B tests/integrations.py
 ```
 
-The Quickshell smoke test uses a temporary data directory, sample entries and an offscreen window. Set `PREVIEW=1` to regenerate the screenshot. The clock host, timer and calendar math derive from Omarchy's MIT-licensed clock. See [LICENSE](LICENSE).
+The Quickshell smoke test uses temporary files, sample entries and an offscreen window. `PREVIEW=1` regenerates the screenshots. On the development machine, 50 day changes over 5,000 generated entries (50 weekly series) took **3 ms median, 8 ms p95** after indexing, versus 6/13 ms before. This measures synchronous QML navigation and active bindings, not frame latency or disk I/O. The integration test mocks desktop notification delivery and runs a real filesystem-to-filesystem sync, not a live account. The clock host, timer and calendar math derive from Omarchy's MIT-licensed clock. See [LICENSE](LICENSE).
