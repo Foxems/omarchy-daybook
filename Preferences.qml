@@ -3,12 +3,13 @@ import QtQuick.Layouts
 import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
+import qs.Ui
 
 ColumnLayout {
   id: root
   required property var planner
   readonly property var repo: planner.repository
-  readonly property string runningVersion: "0.4.0"
+  readonly property string runningVersion: "0.5.0"
   property string installed: ""
   property string confirm: ""
   signal dismiss()
@@ -30,6 +31,74 @@ ColumnLayout {
     textFormat: Text.PlainText
     elide: Text.ElideRight
     verticalAlignment: Text.AlignVCenter
+  }
+  component Section: RowLayout {
+    property alias title: heading.text
+    width: options.width
+    height: Style.space(34)
+    spacing: Style.space(10)
+    Caption {
+      id: heading
+      font.capitalization: Font.AllUppercase
+      font.bold: true
+      font.letterSpacing: 1
+      font.pixelSize: Style.font.bodySmall
+      color: root.planner.accent
+    }
+    Rectangle { Layout.fillWidth: true; height: 1; color: root.planner.wash }
+  }
+  component Setting: RowLayout {
+    id: setting
+    required property string key
+    property var choices: []
+    property bool initial: false
+    readonly property var current: root.repo.prefs[key] ?? (choices.length ? choices[0] : initial)
+    width: options.width
+    height: Style.space(37)
+    function caption(value) {
+      if (typeof value === "number") {
+        if (value < 0 || (key === "window" && value === 0)) return tr.t("off")
+        return value === 0 ? tr.t("atStart") : tr.t("minutes").arg(I18n.formatNumber(value))
+      }
+      return ["CZ","US"].includes(value) ? value : tr.t(value)
+    }
+    Caption {
+      Layout.fillWidth: true
+      text: tr.t(setting.key)
+      MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
+        onClicked: {
+          if (setting.choices.length) select.item.toggle()
+          else root.repo.configure(setting.key,!setting.current)
+        }
+      }
+    }
+    Loader {
+      id: select
+      Layout.preferredWidth: setting.choices.length ? Style.space(133) : Style.space(48)
+      sourceComponent: setting.choices.length ? dropdown : toggle
+      Component {
+        id: toggle
+        ToggleSwitch {
+          checked: !!setting.current
+          trackHeight: Style.space(18)
+          busy: !!root.repo.pending
+          Accessible.name: tr.t(setting.key)
+          onToggled: root.repo.configure(setting.key,!setting.current)
+        }
+      }
+      Component {
+        id: dropdown
+        Picker {
+          objectName: "setting-"+setting.key
+          label: tr.t(setting.key)
+          selected: String(setting.current)
+          options: setting.choices.map(v=>({value:String(v),label:setting.caption(v)}))
+          onPicked: value => root.repo.configure(setting.key,typeof setting.choices[0] === "number" ? Number(value) : value)
+        }
+      }
+    }
   }
   component Choice: Rectangle {
     id: choice
@@ -54,13 +123,13 @@ ColumnLayout {
       onClicked: choice.pick()
     }
   }
-  Choice {
+  RowLayout {
     Layout.fillWidth: true
-    title: "Daybook  " + root.runningVersion + (root.installed && root.installed !== root.runningVersion ? " → " + root.installed : "")
-    value: tr.t("back") + "  ×"
-    onPick: root.dismiss()
+    Caption { Layout.fillWidth: true; text: tr.t("settings"); font.pixelSize: Style.font.heading; font.bold: true }
+    DayButton { icon: "󰅖"; description: tr.t("back"); onClicked: root.dismiss() }
   }
   Flickable {
+    id: scroll
     Layout.fillWidth: true
     Layout.fillHeight: true
     clip: true
@@ -68,27 +137,18 @@ ColumnLayout {
     boundsBehavior: Flickable.StopAtBounds
     Column {
       id: options
-      width: parent.width
-      Repeater {
-        model: [
-          ["defaultView",["day","next","late"]],["compact"],["numbers", [true,false]],["weekends",[true,false]],
-          ["yearMeter",[true,false]],["collapse",[true,false]],["showLate",[true,false]],
-          ["country",["off","CZ","US"]],["reminder",[-1,0,5,10,15,30,60]],
-          ["snooze",[10,5,15,30]],["bar"],["window",[0,15,30,60,120,240]],["count"],["overdue"],["private",[true,false]]
-        ]
-        delegate: Choice {
-          required property var modelData
-          readonly property string key: modelData[0]
-          readonly property var choices: modelData[1] || [false,true]
-          readonly property var current: root.repo.prefs[key] === undefined ? choices[0] : root.repo.prefs[key]
-          width: options.width
-          title: tr.t(key)
-          value: key === "bar" ? "" : typeof current === "boolean" ? tr.t(current ? "on" : "off")
-            : typeof current === "number" ? current < 0 || (key === "window" && !current) ? tr.t("off") : I18n.formatNumber(current)+"m"
-            : ["CZ","US"].includes(current) ? current : tr.t(current)
-          onPick: if (key !== "bar") root.repo.configure(key,choices[(choices.indexOf(current)+1)%choices.length])
-        }
-      }
+      width: scroll.width-Style.space(8)
+      Section { title: tr.t("appearance") }
+      Setting { key: "defaultView"; choices: ["day","next","late"] }
+      Setting { key: "compact" }
+      Section { title: tr.t("calendar") }
+      Setting { key: "numbers"; initial: true }
+      Setting { key: "weekends"; initial: true }
+      Setting { key: "yearMeter"; initial: true }
+      Setting { key: "country"; choices: ["off","CZ","US"] }
+      Section { title: tr.t("agenda") }
+      Setting { key: "collapse"; initial: true }
+      Setting { key: "showLate"; initial: true }
       Caption { text: tr.t("palette"); height: Style.space(32); color: root.planner.accent }
       Rectangle {
         width: parent.width
@@ -112,13 +172,22 @@ ColumnLayout {
           Caption { anchors.fill: parent; visible: !colorField.text; opacity: 0.65; text: "work #75aaff   ↵" }
         }
       }
+      Section { title: tr.t("notifications") }
+      Setting { key: "reminder"; choices: [-1,0,5,10,15,30,60] }
+      Setting { key: "snooze"; choices: [10,5,15,30] }
+      Setting { key: "private"; initial: true }
+      Section { title: tr.t("bar") }
+      Setting { key: "window"; choices: [0,15,30,60,120,240] }
+      Setting { key: "count" }
+      Setting { key: "overdue" }
+      Section { title: tr.t("data") }
       Repeater {
         model: ["backup","restore","previous","export","import","sync","folder"]
         delegate: Choice {
           required property string modelData
           width: options.width
           title: tr.t(modelData)
-          value: root.confirm === modelData ? tr.t("confirm") : "→"
+          value: root.confirm === modelData ? tr.t("confirm") : I18n.rightToLeft ? "󰅁" : "󰅂"
           onPick: {
             if (["restore","previous","import","sync"].includes(modelData) && root.confirm !== modelData) {
               root.confirm = modelData
@@ -129,6 +198,19 @@ ColumnLayout {
           }
         }
       }
+      Section { title: tr.t("about") }
+      Caption {
+        height: Style.space(32)
+        text: "Daybook  " + root.runningVersion + (root.installed && root.installed !== root.runningVersion ? " → " + root.installed : "")
+      }
+    }
+    Rectangle {
+      parent: scroll
+      anchors.right: parent.right
+      width: Style.space(3)
+      y: scroll.visibleArea.yPosition*scroll.height
+      height: scroll.visibleArea.heightRatio*scroll.height
+      color: Qt.alpha(root.planner.ink,0.25)
     }
   }
 }

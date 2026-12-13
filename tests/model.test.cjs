@@ -5,6 +5,21 @@ const { holidays } = require("../Holidays.js")
 const { parse, decode, rows, schedule } = require("../Agenda.js")
 
 const day = "2028-02-29"
+test("editor accepts compact clocks but never rolls a range into tomorrow", () => {
+  const {clock,timeAt} = require("../Agenda.js")
+  assert.equal(clock("9:05"), "09:05")
+  assert.equal(clock("935"), "09:35")
+  assert.equal(clock("18"), "18:00")
+  for (const bad of ["24:00","9:60","14:","abc"]) assert.equal(clock(bad),"")
+  assert.equal(timeAt(1440),"")
+})
+test("overlapping events use separate lanes and point events reserve only their label", () => {
+  const {lanes} = require("../Agenda.js")
+  const items = ["All day","10:00-11:00 A","10:30 B","10:50 C","11:10 D"].map(v=>parse(v,day,false))
+  const layout = lanes(items,20)
+  assert.deepEqual(layout.map(v=>[v.lane,v.count]),[[0,2],[1,2],[1,2],[0,1]])
+  assert.equal(layout[1].end-layout[1].start,20)
+})
 test("holiday rules and advance reminders across midnight", () => {
   assert.equal(holidays("CZ",2026)["2026-04-06"],"Velikonoční pondělí")
   assert.equal(holidays("US",2026)["2026-11-26"],"Thanksgiving")

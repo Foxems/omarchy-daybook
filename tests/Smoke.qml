@@ -33,6 +33,11 @@ ShellRoot {
   function check(ok, what) {
     if (!ok) throw Error(what)
   }
+  function click(name) {
+    const target = findItem(planner,name)
+    check(target && target.visible, "missing control "+name)
+    events.mouseClick(target,target.width/2,target.height/2,Qt.LeftButton,0,1)
+  }
   function findField(item) {
     if (item.objectName === "entry") return item
     for (const child of item.children) {
@@ -79,7 +84,8 @@ ShellRoot {
                       "Book train tickets", "Send meeting notes", "Pack for Prague"].map((title, i) => ({
             title: i < 3 ? title.slice(6) : title, time: i < 3 ? title.slice(0, 5) : "",
             day: i === 5 ? "2026-12-18" : "2026-12-14", done: i === 4,
-            category: ["work","personal","health","projects","work","personal"][i]
+            category: ["work","personal","health","projects","work","personal"][i],
+            end: i === 0 ? "10:45" : i === 1 ? "14:00" : ""
           })))
           break
         case 1:
@@ -99,8 +105,10 @@ ShellRoot {
           check(planner.entries[0].item.time === "09:05", "add")
           check(plain(planner), "plain text")
           planner.edit(6)
-          field.text = "2027-01-01 10:00 Brunch"
-          planner.commit()
+          findItem(planner,"eventTitle").text = "Brunch"
+          planner.selectDay("2027-01-01")
+          findItem(planner,"startTime").text = "10:00"
+          click("saveEvent")
           break
         case 4:
           check(planner.selected === "2027-01-01", "move")
@@ -122,6 +130,11 @@ ShellRoot {
           break
         case 7:
           check(store.items[0].done, "completed")
+          store.items = store.items.concat([
+            ["15","09:00","10:00","Sync","work"],["16","","","Travel","personal"],
+            ["17","10:00","12:00","Studio","projects"],["17","10:30","11:30","Call","work"],
+            ["18","12:00","","Train","health"],["19","","","Hike","health"]
+          ].map((v,i)=>({day:"2026-12-"+v[0],time:v[1],end:v[2],title:v[3],category:v[4],done:false,id:"week"+i})))
           planner.reset()
           planner.timeline = true
           break
@@ -129,6 +142,7 @@ ShellRoot {
           frame.grabToImage(image => image.saveToFile(Quickshell.env("XDG_DATA_HOME") + "/week.png"))
           break
         case 9:
+          store.items = store.items.slice(0,5)
           planner.settingsOpen = true
           break
         case 10:
@@ -149,7 +163,7 @@ ShellRoot {
           planner.settingsOpen = planner.timeline = false
           planner.edit(0)
           planner.reset()
-          check(planner.composing && field.text.includes("Design review"),"restore draft")
+          check(planner.composing && findItem(planner,"eventTitle").text === "Design review","restore draft")
           frame.grabToImage(image => image.saveToFile(Quickshell.env("XDG_DATA_HOME") + "/edit.png"))
           break
         case 15:
@@ -172,6 +186,68 @@ ShellRoot {
           break
         case 18:
           check(store.items[1].day === "2026-12-14","undo move")
+          planner.forceActiveFocus()
+          events.keyClick(Qt.Key_N,0,0)
+          break
+        case 19: {
+          const title = findItem(planner,"eventTitle")
+          check(title && title.activeFocus,"N focuses the editor")
+          title.text = "Friday #literal"
+          click("day-2026-12-15")
+          click("kind-allDay")
+          click("tint-#69c893")
+          click("eventPriority")
+          break
+        }
+        case 20: {
+          check(findItem(planner,"eventPriority").popupOpen,"priority opened")
+          events.keyClick(Qt.Key_Down,0,0)
+          events.keyClick(Qt.Key_Return,0,0)
+          check(findItem(planner,"eventPriority").selected === "high","picked priority")
+          click("saveEvent")
+          break
+        }
+        case 21:
+          check(store.items[5].title === "Friday #literal" && !store.items[5].time &&
+            store.items[5].day === "2026-12-15" && store.items[5].priority === "high" &&
+            store.items[5].color === "#69c893","literal all-day title, date and color")
+          planner.timeline = true
+          break
+        case 22:
+          check(findItem(planner,"allDay-"+store.items[5].id),"pinned all-day banner")
+          planner.edit(5)
+          click("kind-range")
+          findItem(planner,"startTime").text = "930"
+          findItem(planner,"endTime").text = "09:00"
+          click("saveEvent")
+          check(!store.pending && planner.composing,"reject reversed range")
+          click("duration-45")
+          click("eventAlert")
+          break
+        case 23:
+          events.keyClick(Qt.Key_Down,0,0)
+          events.keyClick(Qt.Key_Return,0,0)
+          click("saveEvent")
+          break
+        case 24:
+          check(store.items[5].time === "09:30" && store.items[5].end === "10:15" && store.items[5].remind === 0,"duration preset and alert")
+          planner.edit(5)
+          click("kind-at")
+          click("saveEvent")
+          break
+        case 25:
+          check(store.items[5].time === "09:30" && !store.items[5].end,"single time has no implied duration")
+          planner.edit(5)
+          click("kind-allDay")
+          click("saveEvent")
+          break
+        case 26:
+          check(!store.items[5].time && !store.items[5].end && store.items[5].remind === undefined,"clear time")
+          planner.modify(5,true)
+          planner.modify(5,true)
+          planner.timeline = false
+          break
+        case 27:
           if (!Quickshell.env("BENCH")) break
           const many = Array.from({length:5000},(_,i) => ({
             id:"e"+i, title:"Task "+i, day:Agenda.shift("2026-01-01",i%730),
@@ -181,7 +257,7 @@ ShellRoot {
           store.items = many
           console.log("BENCH replace 5000 rows + active bindings (ms)",Date.now()-start)
           break
-        case 19:
+        case 28:
           if (Quickshell.env("BENCH")) {
             const samples = []
             for (let j=0;j<50;j++) {

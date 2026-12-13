@@ -8,6 +8,47 @@ function validTime(time) {
   return typeof time === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)
 }
 
+function clock(value) {
+  const parts = value.trim().match(/^(\d{1,2})(?::?(\d\d))?$/)
+  if (!parts) return ""
+  const time = ("0"+parts[1]).slice(-2) + ":" + (parts[2] || "00")
+  return validTime(time) ? time : ""
+}
+
+function minutes(time) {
+  return Number(time.slice(0,2))*60 + Number(time.slice(3))
+}
+
+function timeAt(n) {
+  if (n < 0 || n >= 1440 || !Number.isInteger(n)) return ""
+  return ("0"+Math.floor(n/60)).slice(-2) + ":" + ("0"+n%60).slice(-2)
+}
+
+// A point in time reserves only its label, not an invented hour of the day.
+function lanes(items, labelMinutes) {
+  const slots = items.filter(item=>item.time).map(item=>{
+    const start = minutes(item.time)
+    const end = item.end ? minutes(item.end) : start
+    return {item, start, end:Math.max(start+labelMinutes,end), lane:0, count:1}
+  }).sort((a,b)=>a.start-b.start || b.end-a.end)
+  let ends = [], group = 0
+  function finish(to) {
+    for (let i=group;i<to;i++) slots[i].count = ends.length
+  }
+  slots.forEach((slot,i)=>{
+    if (ends.every(end=>end <= slot.start)) {
+      finish(i)
+      group = i
+      ends = []
+    }
+    const free = ends.findIndex(end=>end <= slot.start)
+    slot.lane = free < 0 ? ends.length : free
+    ends[slot.lane] = slot.end
+  })
+  finish(slots.length)
+  return slots
+}
+
 function read(text) {
   if (text.length > 16000000) throw Error("Agenda too large")
   const data = JSON.parse(text)
@@ -28,6 +69,8 @@ function read(text) {
         || (item.remind !== undefined && (!Number.isInteger(item.remind) || item.remind < -1 || item.remind > 10080))
         || (item.skip && (!Array.isArray(item.skip) || item.skip.length > 5000 || !item.skip.every(validDate)))
         || (item.notes && (typeof item.notes !== "string" || item.notes.length > 500))
+        || (item.location !== undefined && (typeof item.location !== "string" || item.location.length > 200))
+        || (item.color !== undefined && (typeof item.color !== "string" || !/^#[0-9a-f]{6}$/i.test(item.color)))
         || (item.priority && !["high","low","normal"].includes(item.priority))
         || (item.external !== undefined && typeof item.external !== "boolean")
         || (item.pin !== undefined && typeof item.pin !== "boolean")
@@ -216,6 +259,10 @@ function categoryColor(name, prefs, fallback) {
   return /^#[a-f0-9]{6}$/i.test(custom) ? custom : typeof colors[name] === "string" ? colors[name] : fallback
 }
 
+function eventColor(item, prefs, fallback) {
+  return item.color || categoryColor(item.category,prefs,fallback)
+}
+
 function buildIndex(items) {
   const days = {}, series = []
   items.forEach((item,index) => {
@@ -232,7 +279,7 @@ function rows(items, day, mode, query, filter, lookup) {
   function visit(item,index) {
     if (filter && item.category !== filter) return
     if (mode === "search") {
-      if ((item.title+" "+(item.notes||"")).toLowerCase().includes(needle)) result.push({index,item})
+      if ([item.title,item.notes,item.location].join(" ").toLowerCase().includes(needle)) result.push({index,item})
       return
     }
     if (mode !== "day" && item.done) return
@@ -255,4 +302,4 @@ function rows(items, day, mode, query, filter, lookup) {
   })
 }
 
-if (typeof module !== "undefined") module.exports = { parse, decode, rows, calendar, schedule, occurrences, change, shift, read, alarms }
+if (typeof module !== "undefined") module.exports = { parse, decode, rows, calendar, schedule, occurrences, change, shift, read, alarms, clock, timeAt, lanes }

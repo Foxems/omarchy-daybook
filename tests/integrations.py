@@ -30,6 +30,8 @@ with tempfile.TemporaryDirectory() as tmp:
         until="2027-02-01",
         skip=["2026-12-28"],
         remind=10,
+        color="#74a4cc",
+        location="Praha, Karlín",
     )
     raw = json.dumps(dict(version=2, items=[item], prefs={"private": False})).encode()
     daybook.agenda.write_bytes(raw)

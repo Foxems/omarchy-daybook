@@ -36,6 +36,10 @@ def export(items):
             event.add("dtend", stamp(item["day"], item["end"]))
         if item.get("notes"):
             event.add("description", item["notes"])
+        if item.get("location"):
+            event.add("location", item["location"])
+        if item.get("color"):
+            event.add("x-daybook-color", item["color"])
         if item.get("category"):
             event.add("categories", [item["category"]])
         if item.get("priority"):
@@ -95,6 +99,11 @@ def parse_event(event, source):
             raise ValueError("Multi-day event")
     if "description" in event:
         item["notes"] = " ".join(str(event["description"]).split())[:500]
+    if "location" in event:
+        item["location"] = " ".join(str(event["location"]).split())[:200]
+    color = str(event.get("x-daybook-color", ""))
+    if re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+        item["color"] = color
     if "categories" in event:
         cats = event["categories"]
         name = str((cats[0] if isinstance(cats, list) else cats).cats[0]).lower()

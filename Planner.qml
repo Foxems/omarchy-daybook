@@ -26,19 +26,16 @@ PanelKeyCatcher {
   property bool picking: false
   property bool timeline: false
   property bool future: false
-  property bool pinned: false
+  property var draft: null
   property bool keyboardList: false
   property bool expanded: false
   property string filter: ""
   property string hovered: ""
-  property string repeatRule: ""
-  property int period: 1
-  property int alertMinutes: -1
   property var source: null
   property var dragging: null
   property string destination: ""
   property string afterSave: ""
-  readonly property var parsed: composing ? Agenda.parse(input.text,selected,source ? source.done : false,todayKey) : null
+  readonly property var parsed: input.text && mode !== "search" ? Agenda.parse(input.text,selected,false,todayKey) : null
   readonly property var categories: ["", ...new Set(repository.items.map(v => v.category).filter(Boolean))]
   property var summary: Agenda.schedule(repository.items,todayKey)
   readonly property var upcoming: summary.timed.find(v => v.at >= minute && v.event.day === todayKey)
@@ -50,11 +47,10 @@ PanelKeyCatcher {
   readonly property var marks: Agenda.calendar(repository.items,weeks,filter)
   readonly property var holidays: Holidays.holidays(prefs.country,year)
   property string mode: "day"
-  property int editing: -1
   property string original: ""
   property string deleting: ""
   property bool invalid: false
-  readonly property bool composing: editing >= 0 || input.text.length > 0 && mode !== "search"
+  readonly property bool composing: !!draft || input.text.length > 0 && mode !== "search"
   readonly property bool writable: repository.ready && !repository.pending
   readonly property var lookup: Agenda.buildIndex(repository.items)
   readonly property var entries: Agenda.rows(lookup.items, mode === "late" ? todayKey : selected, mode, mode === "search" ? input.text : "",filter,lookup)
@@ -74,17 +70,14 @@ PanelKeyCatcher {
     }
     function onStatusChanged() { if (root.repository.status) root.afterSave = "" }
   }
-  blocked: input.activeFocus || notes.activeFocus || settingsOpen
+  blocked: input.activeFocus || !!draft || settingsOpen || filterPicker.popupOpen
   Commons.Translations { id: tr; directory: Qt.resolvedUrl("i18n") }
 
   function cancel() {
-    editing = -1
-    deleting = afterSave = repeatRule = ""
+    draft = null
+    deleting = afterSave = ""
     source = null
-    future = pinned = false
-    period = 1
-    alertMinutes = prefs.reminder === undefined ? -1 : prefs.reminder
-    notes.clear()
+    future = false
     input.clear()
     repository.status = ""
     invalid = false
@@ -100,7 +93,7 @@ PanelKeyCatcher {
     list.positionViewAtBeginning()
   }
   function selectDay(key) {
-    if (editing >= 0 || !Agenda.validDate(key)) return
+    if (!Agenda.validDate(key)) return
     selected = key
     deleting = ""
     expanded = picking = keyboardList = false
@@ -122,47 +115,54 @@ PanelKeyCatcher {
     if (mode === "search") input.forceActiveFocus()
   }
   function beginEntry() {
-    if (mode === "late") switchMode("day")
-    input.forceActiveFocus()
+    if (draft || !writable) return
+    settingsOpen = false
+    if (mode === "search") switchMode("day")
+    if (input.text && !parsed) { invalid = true; return }
+    const seed = parsed || {title:"",day:selected,time:"",category:filter}
+    input.clear()
+    selectDay(seed.day)
+    draft = seed
   }
   Component.onCompleted: reset()
   function edit(index, occurrence) {
     if (!writable || composing) return
+    settingsOpen = false
     const item = occurrence || repository.items[index]
     if (item.external) { selectDay(item.day); return }
     selectDay(item.day)
-    editing = index
     source = item
     original = JSON.stringify(repository.items[index])
-    repeatRule = item.repeat || ""
-    period = item.interval || 1
-    pinned = !!item.pin
-    alertMinutes = item.remind === undefined ? -1 : item.remind
-    notes.text = item.notes || ""
-    input.text = Agenda.editText(item)
-    input.forceActiveFocus()
-    input.selectAll()
+    draft = item
   }
-  function commit() {
+  function endSeries() {
+    if (deleting !== "series") { deleting = "series"; return }
+    if (JSON.stringify(repository.items.find(i=>i.id===source.id)) !== original) {
+      repository.status = "conflict"
+      return
+    }
+    if (repository.save(Agenda.change(repository.items,source,null,true))) afterSave = selected
+  }
+  function commit(value) {
     if (mode === "search" || !writable) return
     let next = repository.items.slice()
     if (source && JSON.stringify(next.find(i => i.id === source.id)) !== original) {
       repository.status = "conflict"
       return
     }
-    if (!parsed) { invalid = true; return }
-    if (source && future && parsed.day < source.day && repository.items.find(i=>i.id===source.id).day !== source.day) {
+    if (!value && (!parsed || draft)) { invalid = true; return }
+    const item = Object.assign({},value || parsed)
+    if (!value && item.time && item.remind === undefined && prefs.reminder >= 0) item.remind = prefs.reminder
+    if (source && future && item.day < source.day && repository.items.find(i=>i.id===source.id).day !== source.day) {
       invalid = true
       return
     }
-    const item = Object.assign({},parsed,{pin:pinned,notes:notes.text})
-    if (!item.repeat && repeatRule) { item.repeat = repeatRule; item.interval = period }
     if (!item.repeat) delete item.until
     if (source && item.repeat && source.skip) item.skip = source.skip
-    if (item.time && item.remind === undefined && alertMinutes >= 0) item.remind = alertMinutes
     if (item.repeat === "weekday") {
       while ([0,6].includes(new Date(item.day+"T12:00:00").getDay())) item.day = Agenda.shift(item.day,1)
     }
+    if (item.until && item.until < item.day) { invalid = true; return }
     if (!source) next.push(item)
     else next = Agenda.change(next,source,item,future)
     if (!repository.save(next)) {
@@ -191,17 +191,18 @@ PanelKeyCatcher {
     dragging = null
     destination = ""
   }
-  function cycleFilter() {
-    filter = categories[(categories.indexOf(filter)+1)%categories.length]
-  }
   onTodayKeyChanged: if (prefs && !composing) reset()
+  onActiveFocusChanged: if (activeFocus && draft && editor.item) editor.item.resume()
   onMoveRequested: (dx, dy) => {
     if (keyboardList && dy) list.currentIndex = Math.max(0,Math.min(list.count-1,list.currentIndex+dy))
     else step(dx + 7 * dy, 0)
   }
   onActivateRequested: {
     if (keyboardList && list.currentItem) edit(list.currentItem.modelData.index,list.currentItem.entry)
-    else beginEntry()
+    else {
+      if (mode === "late") switchMode("day")
+      input.forceActiveFocus()
+    }
   }
   onDeleteRequested: if (keyboardList && list.currentItem) modify(list.currentItem.modelData.index,true,list.currentItem.entry)
   onTextKey: t => {
@@ -226,47 +227,7 @@ PanelKeyCatcher {
     verticalAlignment: Text.AlignVCenter
     elide: Text.ElideRight
   }
-  component Chip: Rectangle {
-    id: chip
-    property alias label: caption.text
-    property string icon: ""
-    property string description: label
-    property bool chosen: false
-    Accessible.role: Accessible.Button
-    Accessible.name: description
-    Accessible.onPressAction: if (enabled) clicked()
-    signal clicked()
-    implicitHeight: Style.space(30)
-    implicitWidth: icon ? implicitHeight : caption.implicitWidth + Style.space(18)
-    radius: Style.cornerRadius
-    color: chosen ? Qt.alpha(root.accent, 0.18) : hover.containsMouse ? root.wash : "transparent"
-    opacity: enabled ? 1 : 0.45
-    Label {
-      id: caption
-      visible: !chip.icon
-      anchors.centerIn: parent
-      color: chip.chosen || hover.containsMouse ? root.accent : root.ink
-      font.bold: chip.chosen
-    }
-    Loader {
-      anchors.fill: parent
-      active: !!chip.icon
-      sourceComponent: OpticalGlyph {
-        text: chip.icon
-        fontSize: Style.font.iconLarge
-        paintedSize: Style.space(chip.icon === "󰅖" ? 11 : 15)
-        opacity: chip.icon === "󰅖" && !hover.containsMouse ? 0.65 : 1
-        color: caption.color
-      }
-    }
-    MouseArea {
-      id: hover
-      anchors.fill: parent
-      hoverEnabled: true
-      cursorShape: Qt.PointingHandCursor
-      onClicked: chip.clicked()
-    }
-  }
+  component Chip: DayButton {}
 
   GridLayout {
     anchors.fill: parent
@@ -280,13 +241,14 @@ PanelKeyCatcher {
       Layout.fillHeight: true
       Layout.fillWidth: true
       Layout.preferredWidth: Style.space(382)
-      Layout.preferredHeight: Style.space(350)
+      Layout.preferredHeight: Style.space(root.stacked && root.draft ? 245 : 350)
       spacing: Style.space(5)
       RowLayout {
         spacing: Style.space(3)
         Chip {
           icon: "󰢻"
           description: tr.t("settings")
+          enabled: !root.draft
           onClicked: { root.settingsOpen = true; settings.forceActiveFocus() }
         }
         Label {
@@ -298,6 +260,8 @@ PanelKeyCatcher {
                 + " " + root.date.toLocaleDateString(root.locale, "yyyy")
           MouseArea {
             anchors.fill: parent
+            hoverEnabled: true
+            PanelToolTip { visible: parent.containsMouse; text: tr.t("pickMonth") }
             cursorShape: Qt.PointingHandCursor
             onClicked: { root.picking = !root.picking; root.timeline = false }
           }
@@ -368,12 +332,13 @@ PanelKeyCatcher {
               anchors.margins: Style.space(2)
               radius: Style.cornerRadius
               color: cell.chosen ? root.accent : pointer.containsMouse ? root.wash :
-                cell.day && root.weeks[cell.rowNumber-1].days.some(v=>v.today) ? Qt.alpha(root.accent,0.07) : "transparent"
+                cell.day && root.weeks[cell.rowNumber-1].days.some(v=>v.today) ? Qt.alpha(root.accent,0.045) : "transparent"
               border.width: cell.day && (cell.day.today || root.destination === cell.day.key) ? 2 : 0
               border.color: root.accent
             }
             Label {
               anchors.centerIn: parent
+              anchors.verticalCenterOffset: cell.day && cell.height < Style.space(36) && cell.bucket.length ? -Style.space(3) : 0
               font.pixelSize: cell.day ? Style.font.subtitle : Style.font.bodySmall
               font.bold: cell.chosen || !!cell.day && cell.day.today
               text: cell.day ? I18n.formatNumber(cell.day.day)
@@ -387,40 +352,46 @@ PanelKeyCatcher {
               anchors.right: parent.right
               visible: !!cell.day && !!root.holidays[cell.day.key]
               color: cell.chosen ? Commons.Color.background : root.accent
-              text: "✦"
+              text: "󰫢"
             }
             Row {
               anchors.horizontalCenter: parent.horizontalCenter
               anchors.bottom: parent.bottom
-              anchors.bottomMargin: Style.space(5)
+              anchors.bottomMargin: Style.space(cell.height < Style.space(36) ? 4 : 5)
               spacing: Style.space(3)
               Repeater {
                 model: cell.bucket.slice(0,3)
                 delegate: Rectangle {
                   required property var modelData
-                  width: Style.space(5)
+                  width: Style.space(cell.height < Style.space(36) ? 3 : 5)
                   height: width
                   radius: width/2
                   opacity: modelData.done ? 0.4 : 1
-                  color: cell.chosen ? Commons.Color.background : Agenda.categoryColor(modelData.category,root.prefs,root.accent)
+                  color: cell.chosen ? Commons.Color.background : Agenda.eventColor(modelData,root.prefs,root.accent)
                 }
               }
             }
             MouseArea {
               id: pointer
               anchors.fill: parent
-              enabled: (!!cell.day || cell.index === 0) && root.editing < 0
+              enabled: !!cell.day || cell.index === 0
               hoverEnabled: true
               onEntered: if (cell.day) root.hovered = cell.day.key
               onExited: if (cell.day && root.hovered === cell.day.key) root.hovered = ""
               cursorShape: Qt.PointingHandCursor
               onClicked: cell.day ? root.selectDay(cell.day.key) : root.changeStart()
+              Loader {
+                anchors.fill: parent
+                active: cell.index === 0 && pointer.containsMouse
+                sourceComponent: PanelToolTip { visible: true; text: tr.t("weekStart") }
+              }
             }
           }
         }
       }
       Rectangle {
         id: preview
+        visible: !root.stacked || !root.draft
         Layout.fillWidth: true
         implicitHeight: Style.space(74)
         color: root.wash
@@ -456,7 +427,7 @@ PanelKeyCatcher {
         }
       }
       RowLayout {
-        visible: root.prefs.yearMeter !== false
+        visible: root.prefs.yearMeter !== false && (!root.stacked || !root.draft)
         Label {
           text: tr.t("year").arg(root.date.toLocaleDateString(root.locale, "yyyy"))
           opacity: 0.7
@@ -492,10 +463,20 @@ PanelKeyCatcher {
       Layout.fillHeight: true
       Layout.fillWidth: true
       Layout.preferredWidth: Style.space(446)
-      Layout.preferredHeight: Style.space(300)
+      Layout.preferredHeight: Style.space(root.stacked && root.draft ? 470 : 300)
       color: Qt.alpha(root.ink, 0.04)
       radius: Style.cornerRadius
+      Loader {
+        id: editor
+        anchors.fill: parent
+        anchors.margins: root.gap
+        active: !!root.draft
+        focus: active
+        sourceComponent: Editor { planner: root }
+        onLoaded: item.forceActiveFocus()
+      }
       ColumnLayout {
+        visible: !editor.active
         anchors.fill: parent
         anchors.margins: root.gap
         spacing: Style.space(6)
@@ -512,7 +493,15 @@ PanelKeyCatcher {
             }
           }
           Item { Layout.fillWidth: true }
-          Chip { icon: root.filter ? "" : "󰈶"; label: root.filter ? "#" + root.filter.slice(0,8) : ""; description: tr.t("filter"); chosen: !!root.filter; onClicked: root.cycleFilter() }
+          Picker {
+            id: filterPicker
+            Layout.preferredWidth: Style.space(106)
+            Layout.minimumWidth: Style.space(50)
+            label: tr.t("filter")
+            selected: root.filter
+            options: root.categories.map(c=>({value:c,label:c ? "#"+c : tr.t("allTags")}))
+            onPicked: choice => { root.filter = choice; root.forceActiveFocus() }
+          }
           Chip { icon: "󰕌"; description: tr.t("undo"); enabled: !!root.repository.previous && !root.composing; onClicked: root.repository.undo() }
         }
         RowLayout {
@@ -577,9 +566,7 @@ PanelKeyCatcher {
             onTextChanged: {
               root.invalid = false
               root.deleting = ""
-              if (root.parsed && root.parsed.remind !== undefined) root.alertMinutes = root.parsed.remind
             }
-            onActiveFocusChanged: if (activeFocus && !text && !root.source) root.alertMinutes = root.prefs.reminder === undefined ? -1 : root.prefs.reminder
             onAccepted: root.commit()
             Keys.onEscapePressed: {
               root.cancel()
@@ -597,13 +584,11 @@ PanelKeyCatcher {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             chosen: root.composing
-            icon: root.mode === "search" ? "󰅖" : root.editing >= 0 ? "" : "󰐕"
-            label: root.editing >= 0 ? tr.t("save") : ""
-            description: tr.t(root.mode === "search" ? "close" : root.editing >= 0 ? "save" : "add")
+            icon: root.mode === "search" ? "󰅖" : input.text ? "󰢧" : "󰐕"
+            description: tr.t(root.mode === "search" ? "close" : "add")
             onClicked: {
               if (root.mode === "search") root.switchMode("day")
-              else if (input.text) root.commit()
-              else input.forceActiveFocus()
+              else root.beginEntry()
             }
           }
         }
@@ -613,87 +598,7 @@ PanelKeyCatcher {
           Label {
             Layout.fillWidth: true
             color: root.accent
-            text: root.parsed ? root.parsed.day + "   " + (root.parsed.repeat ? "↻ " : "") + Agenda.editText(root.parsed) : tr.t("invalid")
-          }
-          RowLayout {
-            spacing: 0
-            Chip {
-              readonly property string rule: root.parsed && root.parsed.repeat || root.repeatRule
-              label: tr.t(rule === "year" ? "yearRule" : rule || "once")
-              chosen: !!root.repeatRule
-              enabled: !(root.parsed && root.parsed.repeat) && (!root.source || !root.source.repeat || root.future)
-              onClicked: {
-                const rules = ["","day","weekday","week","month","year"]
-                root.repeatRule = rules[(rules.indexOf(root.repeatRule)+1)%rules.length]
-                root.period = 1
-              }
-            }
-            Chip {
-              visible: !!root.repeatRule && root.repeatRule !== "weekday"
-              label: "×" + I18n.formatNumber(root.period)
-              onClicked: root.period = root.period%12+1
-            }
-            Chip { label: tr.t("pin"); chosen: root.pinned; onClicked: root.pinned = !root.pinned }
-            Chip {
-              visible: !!root.source && !!root.source.repeat
-              label: tr.t(root.future ? "future" : "single")
-              chosen: root.future
-              onClicked: root.future = !root.future
-            }
-            Chip {
-              visible: !!root.source
-              label: tr.t("copy")
-              onClicked: { root.source = null; root.editing = -1; root.repeatRule = ""; input.forceActiveFocus() }
-            }
-            Chip { icon: "󰅖"; description: tr.t("close"); onClicked: root.cancel() }
-          }
-          RowLayout {
-            Layout.fillWidth: true
-            Chip {
-              visible: !!root.parsed && !!root.parsed.time
-              chosen: root.alertMinutes >= 0
-              label: "◷ " + (root.alertMinutes < 0 ? tr.t("off") : I18n.formatNumber(root.alertMinutes)+"m")
-              onClicked: {
-                const times = [-1,0,5,10,15,30,60]
-                root.alertMinutes = times[(times.indexOf(root.alertMinutes)+1)%times.length]
-                input.text = input.text.replace(/\s~\d+m\b/ig,"")
-              }
-            }
-            TextInput {
-              id: notes
-              Layout.fillWidth: true
-              Layout.preferredHeight: Style.space(28)
-              maximumLength: 500
-              color: root.ink
-              clip: true
-              font.family: Style.font.family
-              font.pixelSize: Style.font.body
-              verticalAlignment: TextInput.AlignVCenter
-              selectByMouse: true
-              selectionColor: root.accent
-              selectedTextColor: Commons.Color.background
-              onAccepted: root.commit()
-              Keys.onEscapePressed: root.cancel()
-              Label { anchors.fill: parent; visible: !notes.text; opacity: 0.6; text: tr.t("notes") }
-            }
-            Chip {
-              readonly property var link: notes.text.match(/https:\/\/[^\s<>"]+/i)
-              visible: !!link
-              label: tr.t("open")
-              onClicked: if (link) Qt.openUrlExternally(link[0])
-            }
-          }
-          Chip {
-            visible: !!root.source && !!root.source.repeat && root.future
-            label: tr.t(root.deleting === "series" ? "delete" : "stop")
-            onClicked: {
-              if (root.deleting !== "series") { root.deleting = "series"; return }
-              if (JSON.stringify(root.repository.items.find(i=>i.id===root.source.id)) !== root.original) {
-                root.repository.status = "conflict"
-                return
-              }
-              if (root.repository.save(Agenda.change(root.repository.items,root.source,null,true))) root.afterSave = root.selected
-            }
+            text: root.parsed ? root.parsed.day + "   " + (root.parsed.repeat ? "󰑖 " : "") + Agenda.editText(root.parsed) : tr.t("invalid")
           }
         }
         Label {
@@ -740,7 +645,7 @@ PanelKeyCatcher {
             spacing: Style.space(3)
             Chip {
               icon: line.entry.external ? "󰏌" : line.entry.done ? "󰗡" : "󰝦"
-              description: line.entry.title
+              description: tr.t(line.entry.external ? "readOnly" : line.entry.done ? "reopen" : "complete")
               enabled: !line.entry.external
               chosen: line.entry.done
               onClicked: root.modify(line.modelData.index, false,line.entry)
@@ -748,8 +653,7 @@ PanelKeyCatcher {
             Rectangle {
               width: Style.space(3)
               height: Style.space(19)
-              color: Agenda.categoryColor(line.entry.category,root.prefs,root.accent)
-              visible: !!line.entry.category
+              color: Agenda.eventColor(line.entry,root.prefs,root.accent)
             }
             Item {
               Layout.fillWidth: true
@@ -765,10 +669,16 @@ PanelKeyCatcher {
                 }
                 RowLayout {
                   width: parent.width
-                  Label { visible: !!text; color: root.accent; text: line.entry.time + (line.entry.end ? "–"+line.entry.end : "") }
+                  Label {
+                    Layout.preferredWidth: Style.space(89)
+                    font.pixelSize: Style.font.bodySmall
+                    color: line.entry.time ? root.accent : root.ink
+                    opacity: line.entry.time ? 1 : 0.7
+                    text: line.entry.time ? line.entry.time + (line.entry.end ? "–"+line.entry.end : "") : tr.t("allDay")
+                  }
                   Label {
                     Layout.fillWidth: true
-                    text: (line.entry.pin ? "★ " : "") + (line.entry.repeat ? "↻ " : "") + (line.entry.priority === "high" ? "! " : "") + line.entry.title
+                    text: (line.entry.pin ? "󰐃 " : "") + (line.entry.repeat ? "󰑖 " : "") + (line.entry.priority === "high" ? "! " : "") + line.entry.title
                     color: line.entry.priority === "high" ? Commons.Color.urgent : root.ink
                     font.bold: !!line.entry.pin
                     font.strikeout: line.entry.done
@@ -779,6 +689,16 @@ PanelKeyCatcher {
               MouseArea {
                 objectName: "drag-"+line.entry.title
                 anchors.fill: parent
+                hoverEnabled: true
+                Loader {
+                  anchors.fill: parent
+                  active: parent.containsMouse && !parent.pressed
+                  sourceComponent: PanelToolTip {
+                    visible: true
+                    width: Math.min(implicitWidth,Style.space(310))
+                    text: Model.safeLabel([line.entry.title,line.entry.location,line.entry.notes].filter(Boolean).join("\n"))
+                  }
+                }
                 cursorShape: Qt.PointingHandCursor
                 drag.target: ghost
                 onPressed: mouse => {
