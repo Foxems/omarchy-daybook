@@ -28,6 +28,9 @@ function read(text) {
         || (item.remind !== undefined && (!Number.isInteger(item.remind) || item.remind < -1 || item.remind > 10080))
         || (item.skip && (!Array.isArray(item.skip) || item.skip.length > 5000 || !item.skip.every(validDate)))
         || (item.notes && (typeof item.notes !== "string" || item.notes.length > 500))
+        || (item.priority && !["high","low","normal"].includes(item.priority))
+        || (item.external !== undefined && typeof item.external !== "boolean")
+        || (item.pin !== undefined && typeof item.pin !== "boolean")
         || (item.category && (typeof item.category !== "string" || !/^[\w\u00c0-\u024f-]{1,24}$/.test(item.category))))
       throw Error("Invalid entry fields")
     ids.add(id)
@@ -35,6 +38,10 @@ function read(text) {
   })
   const prefs = data.prefs || {}
   if (typeof prefs !== "object" || Array.isArray(prefs)) throw Error("Invalid settings")
+  if (prefs.defaultView && !["day","late","next"].includes(prefs.defaultView)) throw Error("Invalid view")
+  if (prefs.colors && (typeof prefs.colors !== "object" || Array.isArray(prefs.colors)
+      || Object.keys(prefs.colors).length > 256 || Object.values(prefs.colors).some(v=>typeof v !== "string" || !/^#[0-9a-f]{6}$/i.test(v))))
+    throw Error("Invalid palette")
   return {version: 2, items, prefs}
 }
 
@@ -44,6 +51,22 @@ function shift(day, days) {
   const date = new Date(day + "T12:00:00Z")
   date.setUTCDate(date.getUTCDate() + days)
   return date.toISOString().slice(0, 10)
+}
+
+function alarms(items,today,history) {
+  if (!validDate(today)) return []
+  const result = []
+  for (const item of items) {
+    if (item.done || !item.time || !(item.remind >= 0)) continue
+    for (const event of occurrences(item,shift(today,-1),shift(today,8),10)) {
+      const key = [event.id,event.day,event.time,event.remind].join("/")
+      const record = history[key]
+      if (record && !record.snooze) continue
+      const at = record ? record.snooze : Date.parse(event.day+"T"+event.time+":00") - event.remind*60000
+      if (Number.isFinite(at)) result.push({key,at})
+    }
+  }
+  return result.sort((a,b)=>a.at-b.at)
 }
 function distance(a,b) { return (Date.parse(b+"T12:00:00Z") - Date.parse(a+"T12:00:00Z")) / 86400000 }
 
@@ -168,10 +191,10 @@ function calendar(items, weeks, filter) {
 function schedule(items, today) {
   const day = [], timed = []
   let late = 0
-  const tomorrow = shift(today,1)
+  const tomorrow = shift(today,1), yesterday = shift(today,-1)
   for (const item of items) {
     if (item.done) continue
-    if (item.day < today && occurrences(item,item.day,shift(today,-1),1).length) late++
+    if (!item.external && item.day < today && occurrences(item,item.day,yesterday,1).length) late++
     for (const event of occurrences(item,today,tomorrow,2)) {
       if (event.day === today) day.push(event)
       if (event.time) timed.push({event,at:Date.parse(event.day+"T"+event.time+":00")})
@@ -196,6 +219,7 @@ function categoryColor(name, prefs, fallback) {
 function rows(items, day, mode, query, filter) {
   const needle = query.trim().toLowerCase()
   const result = []
+  const to = mode === "late" ? shift(day,-1) : mode === "next" ? "9999-12-31" : day
   items.forEach((item, index) => {
     if (filter && item.category !== filter) return
     if (mode === "search") {
@@ -203,9 +227,8 @@ function rows(items, day, mode, query, filter) {
       return
     }
     if (mode !== "day" && item.done) return
-    if (mode === "late" && item.day >= day) return
+    if (mode === "late" && (item.external || item.day >= day)) return
     const from = mode === "late" ? item.day : day
-    const to = mode === "late" ? shift(day,-1) : mode === "next" ? "9999-12-31" : day
     for (const occurrence of occurrences(item,from,to,mode === "next" ? 4 : 1))
       result.push({index,item:occurrence})
   })
@@ -220,4 +243,4 @@ function rows(items, day, mode, query, filter) {
   })
 }
 
-if (typeof module !== "undefined") module.exports = { parse, decode, rows, calendar, schedule, occurrences, change, shift, read }
+if (typeof module !== "undefined") module.exports = { parse, decode, rows, calendar, schedule, occurrences, change, shift, read, alarms }

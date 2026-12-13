@@ -1,9 +1,9 @@
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from pathlib import Path
 
 repo = Path(__file__).resolve().parents[1]
 shell = Path(os.environ.get("OMARCHY_PATH", "/usr/share/omarchy")) / "shell"
@@ -12,22 +12,42 @@ with tempfile.TemporaryDirectory() as directory:
     for name in ("Commons", "Ui"):
         shutil.copytree(shell / name, work / name)
     shutil.copytree(repo / "i18n", work / "plugin/i18n")
-    shutil.copy(repo / "manifest.json",work / "plugin")
+    shutil.copy(repo / "manifest.json", work / "plugin")
     for ext in ("*.qml", "*.js", "*.py"):
         for path in repo.glob(ext):
             shutil.copy(path, work / "plugin")
     shutil.copy(repo / "tests/Smoke.qml", work / "shell.qml")
-    env = dict(os.environ, XDG_DATA_HOME=directory, XDG_CONFIG_HOME=directory,
-               XDG_CACHE_HOME=directory, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software")
+    env = dict(
+        os.environ,
+        XDG_DATA_HOME=directory,
+        XDG_CONFIG_HOME=directory,
+        UV_CACHE_DIR=os.environ.get("UV_CACHE_DIR", str(Path.home() / ".cache/uv")),
+        XDG_CACHE_HOME=directory,
+        QT_QPA_PLATFORM="offscreen",
+        QT_QUICK_BACKEND="software",
+    )
     env.pop("WAYLAND_DISPLAY", None)
-    result = subprocess.run(["qs", "--no-color", "-p", directory], env=env, timeout=8,
-                            text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    if result.returncode or "Daybook passed" not in result.stdout or "WARN qml" in result.stdout:
+    result = subprocess.run(
+        ["qs", "--no-color", "-p", directory],
+        env=env,
+        timeout=8,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
+    if (
+        result.returncode
+        or "Daybook passed" not in result.stdout
+        or "WARN qml" in result.stdout
+        or "ERROR qml" in result.stdout
+    ):
         raise SystemExit(result.stdout)
     items = json.loads((work / "omarchy-daybook.json").read_text())["items"]
     assert len(items) == 5 and items[-1]["done"] and items[0]["done"]
+    if env.get("EXCHANGE"):
+        assert (work / "daybook/daybook.ics").read_text().count("BEGIN:VEVENT") == 5
     if os.environ.get("PREVIEW"):
         shutil.copy(work / "preview.png", repo)
-        for name in ("week.png","settings.png"):
+        for name in ("week.png", "settings.png"):
             shutil.copy(work / name, repo / "assets")
     print("Daybook passed")

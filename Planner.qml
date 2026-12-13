@@ -5,6 +5,7 @@ import qs.Commons as Commons
 import qs.Ui
 import "Model.js" as Model
 import "Agenda.js" as Agenda
+import "Holidays.js" as Holidays
 
 PanelKeyCatcher {
   id: root
@@ -47,6 +48,7 @@ PanelKeyCatcher {
   readonly property int month: date.getMonth()
   readonly property var weeks: Model.monthGrid(year, month, weekStart, todayKey)
   readonly property var marks: Agenda.calendar(repository.items,weeks,filter)
+  readonly property var holidays: Holidays.holidays(prefs.country,year)
   property string mode: "day"
   property int editing: -1
   property string original: ""
@@ -125,6 +127,7 @@ PanelKeyCatcher {
   function edit(index, occurrence) {
     if (!writable || composing) return
     const item = occurrence || repository.items[index]
+    if (item.external) { selectDay(item.day); return }
     selectDay(item.day)
     editing = index
     source = item
@@ -162,6 +165,7 @@ PanelKeyCatcher {
   function modify(index, remove, occurrence) {
     if (!writable || composing) return
     const item = occurrence || repository.items[index]
+    if (item.external) return
     const key = item.id + ":" + item.day
     if (remove && deleting !== key) { deleting = key; return }
     deleting = ""
@@ -173,7 +177,7 @@ PanelKeyCatcher {
     destination = cell && cell.day ? cell.day.key : ""
   }
   function finishDrag() {
-    if (destination && dragging && destination !== dragging.day && writable)
+    if (destination && dragging && !dragging.external && destination !== dragging.day && writable)
       repository.save(Agenda.change(repository.items,dragging,Object.assign({},dragging,{day:destination}),false))
     dragging = null
     destination = ""
@@ -343,6 +347,13 @@ PanelKeyCatcher {
               opacity: cell.day ? (cell.day.inMonth ? 1 : 0.4) : cell.col ? 0.8 : 0.55
               color: cell.chosen ? Commons.Color.background : cell.day && cell.day.weekend && root.prefs.weekends !== false ? root.accent : root.ink
             }
+            Label {
+              anchors.top: parent.top
+              anchors.right: parent.right
+              visible: !!cell.day && !!root.holidays[cell.day.key]
+              color: cell.chosen ? Commons.Color.background : root.accent
+              text: "✦"
+            }
             Row {
               anchors.horizontalCenter: parent.horizontalCenter
               anchors.bottom: parent.bottom
@@ -387,7 +398,7 @@ PanelKeyCatcher {
           Label {
             width: parent.width
             text: new Date(parent.parent.key+"T12:00:00").toLocaleDateString(root.locale,"ddd d MMM") +
-              "   ·   " + (parent.parent.agenda.length ? tr.t("preview") : tr.t("empty"))
+              "   ·   " + (root.holidays[parent.parent.key] || (parent.parent.agenda.length ? tr.t("preview") : tr.t("empty")))
             font.bold: true
             color: root.accent
           }
@@ -653,7 +664,8 @@ PanelKeyCatcher {
             height: Style.space(root.mode === "day" ? root.prefs.compact ? 32 : 42 : 50)
             spacing: Style.space(3)
             Chip {
-              label: line.entry.done ? "✓" : "○"
+              label: line.entry.external ? "↗" : line.entry.done ? "✓" : "○"
+              enabled: !line.entry.external
               chosen: line.entry.done
               onClicked: root.modify(line.modelData.index, false,line.entry)
             }
@@ -697,7 +709,7 @@ PanelKeyCatcher {
                   ghost.x = pt.x; ghost.y = pt.y
                 }
                 onPositionChanged: mouse => {
-                  if (!drag.active || root.composing || !calendar.visible) return
+                  if (!drag.active || root.composing || !calendar.visible || line.entry.external) return
                   root.dragging = line.entry
                   root.dropAt(ghost)
                 }
@@ -707,6 +719,7 @@ PanelKeyCatcher {
               }
             }
             Chip {
+              visible: !line.entry.external
               chosen: root.deleting === line.entry.id + ":" + line.entry.day
               label: chosen ? tr.t("delete") : "×"
               onClicked: root.modify(line.modelData.index, true,line.entry)

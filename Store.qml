@@ -51,7 +51,9 @@ Item {
     }
   }
   function run(request) {
-    if (pending) return false
+    if (pending || (!ready && request.op !== "folder")) return false
+    if (["export","import","sync"].includes(request.op))
+      request.snapshot = JSON.stringify({version:2,items,prefs})
     status = ""
     pending = request
     io.running = true
@@ -73,7 +75,10 @@ Item {
   }
   Process {
     id: io
-    command: ["python3","-B",decodeURIComponent(String(Qt.resolvedUrl("daybook.py")).replace(/^file:\/\//,""))]
+    readonly property string helper: decodeURIComponent(String(Qt.resolvedUrl("daybook.py")).replace(/^file:\/\//,""))
+    command: store.pending && store.pending.snapshot
+      ? ["timeout","30","uv","run","--offline","--no-project","--with","icalendar==6.3.2","python","-B",helper]
+      : ["python3","-B",helper]
     stdinEnabled: true
     onStarted: write(JSON.stringify(store.pending)+"\n")
     stdout: StdioCollector { id: output }
@@ -81,18 +86,23 @@ Item {
       const request = store.pending
       store.pending = null
       const response = output.text.trim()
-      if (code || !response) store.status = "failure"
+      if (code || !response) store.status = code === 2 && request.snapshot ? "missingLib" : "failure"
       else if (request.op === "save" && response === "saved") {
         const old = {items: store.items,prefs: store.prefs}
         store.accept(request.text)
         store.previous = old
         store.committed()
-      } else if (request.op === "restore" || request.op === "previous") {
+        if (request.message) store.status = request.message
+      } else if (response === "missingLib") store.status = response
+      else if (["restore","previous","sync","import"].includes(request.op)) {
         try {
           const data = Agenda.read(response)
-          Qt.callLater(() => store.save(data.items,data.prefs))
+          Qt.callLater(() => {
+            if (Qt.md5(store.raw) !== request.expected) store.status = "conflict"
+            else if (store.save(data.items,data.prefs)) store.pending.message = "synced"
+          })
         } catch (error) { store.status = "invalid" }
-      } else store.status = response
+      } else store.status = response === "ok" ? "" : response
       file.reload()
     }
   }

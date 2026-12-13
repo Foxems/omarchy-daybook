@@ -74,7 +74,7 @@ ColumnLayout {
           ["defaultView",["day","next","late"]],["compact"],["numbers", [true,false]],["weekends",[true,false]],
           ["yearMeter",[true,false]],["collapse",[true,false]],["showLate",[true,false]],
           ["country",["off","CZ","US"]],["reminder",[-1,0,5,10,15,30,60]],
-          ["bar"],["window",[0,15,30,60,120,240]],["count"],["overdue"],["private",[true,false]]
+          ["snooze",[10,5,15,30]],["bar"],["window",[0,15,30,60,120,240]],["count"],["overdue"],["private",[true,false]]
         ]
         delegate: Choice {
           required property var modelData

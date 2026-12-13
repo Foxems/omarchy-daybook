@@ -17,6 +17,7 @@ BarWidget {
   property date displayDate: clock.date
   property alias repository: store
   Store { id: store; Component.onCompleted: start() }
+  Alerts { repository: store; today: root.todayKey; minute: root.minute }
   readonly property string todayKey: Model.keyForDate(displayDate)
   readonly property double minute: Math.floor(displayDate.getTime()/60000)*60000
   readonly property var summary: Agenda.schedule(store.items,todayKey)

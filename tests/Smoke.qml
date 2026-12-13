@@ -112,6 +112,17 @@ ShellRoot {
         case 10:
           frame.grabToImage(image => image.saveToFile(Quickshell.env("XDG_DATA_HOME") + "/settings.png"))
           break
+        case 11:
+          if (Quickshell.env("EXCHANGE")) store.run({op:"export"})
+          break
+        case 12:
+          if (Quickshell.env("EXCHANGE")) check(store.status === "exported","export "+store.status)
+          store.undo()
+          break
+        case 13:
+          check(!store.items[0].done,"undo")
+          store.undo()
+          break
         default:
           console.log("Daybook passed")
           Qt.quit()

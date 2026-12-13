@@ -1,9 +1,19 @@
 const test = require("node:test")
 const assert = require("node:assert/strict")
 const calendar = require("../Model.js")
+const { holidays } = require("../Holidays.js")
 const { parse, decode, rows, schedule } = require("../Agenda.js")
 
 const day = "2028-02-29"
+test("holiday rules and advance reminders across midnight", () => {
+  assert.equal(holidays("CZ",2026)["2026-04-06"],"Velikonoční pondělí")
+  assert.equal(holidays("US",2026)["2026-11-26"],"Thanksgiving")
+  const {alarms} = require("../Agenda.js")
+  const item = {...parse("0:05 Birthday ~15m",day,false),id:"b"}
+  const alarm = alarms([item],"2028-02-28",{})[0]
+  assert.equal(alarm.at,Date.parse("2028-02-28T23:50:00"))
+  assert.equal(alarms([item],day,{[alarm.key]:{sent:123}}).length,0)
+})
 test("dates and times are civil, including leap days", () => {
   assert.deepEqual(parse("2028-02-29 9:05 Coffee", "2026-01-01", false),
     { day, time: "09:05", title: "Coffee", done: false })

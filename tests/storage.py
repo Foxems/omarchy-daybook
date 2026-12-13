@@ -1,17 +1,21 @@
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
 import tempfile
+from pathlib import Path
 
 script = Path(__file__).resolve().parents[1] / "daybook.py"
 
 
 def run(op, old="", text=""):
     request = dict(op=op, expected=hashlib.md5(old.encode()).hexdigest(), text=text)
-    return subprocess.check_output(["python3", "-B", script], input=json.dumps(request),
-                                   text=True, env=dict(os.environ, XDG_DATA_HOME=tmp)).strip()
+    return subprocess.check_output(
+        ["python3", "-B", script],
+        input=json.dumps(request),
+        text=True,
+        env=dict(os.environ, XDG_DATA_HOME=tmp),
+    ).strip()
 
 
 with tempfile.TemporaryDirectory() as tmp:
