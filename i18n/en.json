@@ -99,7 +99,7 @@
   "window": "Next event within",
   "count": "Remaining tasks",
   "overdue": "Overdue indicator",
-  "private": "Hide titles in clock & alerts",
+  "private": "Hide titles in clock",
   "palette": "CATEGORY COLOR  ·  name #hex",
   "backup": "Save named backup",
   "restore": "Restore named backup",

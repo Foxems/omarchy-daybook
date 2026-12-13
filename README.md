@@ -18,7 +18,7 @@
 
 ## Install
 
-Daybook **0.5.0** targets Omarchy **4.6.1** with the stock clock on the bar and Python 3 installed. Calendar subscriptions and ICS exchange are optional; see [calendar setup](CALENDARS.md).
+Daybook **0.5.1** targets Omarchy **4.6.1** with the stock clock on the bar and Python 3 installed. Calendar subscriptions and ICS exchange are optional. They require [one-time setup with uv and the pinned calendar lock](CALENDARS.md), including when upgrading from 0.5.0.
 
 ```sh
 omarchy plugin install https://github.com/Foxems/omarchy-daybook.git --enable
@@ -99,7 +99,7 @@ Quick Add reminders require a start time. Use `Tomorrow 09:00 Coffee ~10m` for a
 
 Daybook uses the bar clock, not an extra polling service. While the widget is enabled, due alerts are delivered in batches of up to five per minute. On wake or restart it catches up on the last 24 hours. **Snooze** uses your preferred 5, 10, 15 or 30 minutes. **Done** completes just that occurrence. Delivery history is shared across monitors. Times follow the current time zone.
 
-The clock can show the remaining count, overdue count, and the next event within a configurable window. All three indicators start off. Titles are hidden in notifications and clock indicators unless you turn privacy off.
+The clock can show the remaining count, overdue count, and the next event within a configurable window. All three indicators start off. **Hide titles in clock** is on by default and only affects the bar. Notifications always show the time and a generic reminder label. Daybook never passes event titles, notes or locations to the notification command.
 
 <p align="center">
   <a href="assets/settings.png"><img src="assets/settings.png" width="78%" alt="Settings for appearance, agenda, reminders and clock"></a><br>
@@ -129,9 +129,9 @@ node --test tests/model.test.cjs
 python tests/storage.py
 BENCH=1 python tests/smoke.py
 NARROW=1 python tests/smoke.py
-# With the optional packages cached (see CALENDARS.md):
+# After calendar setup (tests use the cached locked wheels offline):
 EXCHANGE=1 python tests/smoke.py
-uv run --offline --no-project --with icalendar==6.3.2 python -B tests/integrations.py
+python -B tests/integrations.py
 ```
 
 The Quickshell smoke test uses temporary files, sample entries and an offscreen window. `PREVIEW=1` regenerates the screenshots. A 0.5.0 run of 50 day changes over 5,000 generated entries (50 weekly series) took **5 ms median, 9 ms p95** on the development machine. This measures synchronous QML navigation and active bindings, not frame latency or disk I/O. The integration test mocks desktop notification delivery and runs a real filesystem-to-filesystem sync, not a live account. The clock host, timer and calendar math derive from Omarchy's MIT-licensed clock. See [LICENSE](LICENSE).

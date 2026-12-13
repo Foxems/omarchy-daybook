@@ -76,8 +76,9 @@ Item {
   Process {
     id: io
     readonly property string helper: decodeURIComponent(String(Qt.resolvedUrl("daybook.py")).replace(/^file:\/\//,""))
+    readonly property string calendarTools: decodeURIComponent(String(Qt.resolvedUrl("calendar_tools.py")).replace(/^file:\/\//,""))
     command: store.pending && store.pending.snapshot
-      ? ["timeout","30","uv","run","--offline","--no-project","--with","icalendar==6.3.2","python","-B",helper]
+      ? ["timeout","30","python3","-I","-B",calendarTools,"run"]
       : ["python3","-B",helper]
     stdinEnabled: true
     onStarted: write(JSON.stringify(store.pending)+"\n")

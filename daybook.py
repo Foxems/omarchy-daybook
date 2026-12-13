@@ -70,19 +70,12 @@ def notify(request):
             previous = history.get(key)
             if previous and (not previous.get("snooze") or previous["snooze"] > now):
                 continue
-            ident, day, clock, lead = key.split("/")
+            ident, day, clock, _lead = key.split("/")
             item = records[ident]
             if item["done"] or day in item.get("skip", []):
                 continue
-            title = (
-                heading if data.get("prefs", {}).get("private", True) else item["title"]
-            )
-            body = (
-                clock
-                + "  ·  "
-                + title.replace("<", "‹").replace(">", "›").replace("&", "＆")
-            )
-            # A short argument vector only: no titles, links or notes in actions.
+            # Notification arguments are process-visible, even with clock privacy off.
+            body = clock + "  ·  " + heading
             token = uuid.uuid4().hex
             args = [
                 "omarchy-notification-send",
@@ -116,7 +109,7 @@ def notify(request):
         for key, record in history.items():
             if record.get("token") != request["token"]:
                 continue
-            ident, day, clock, lead = key.split("/")
+            ident, day, clock, _lead = key.split("/")
             item = records.get(ident)
             if (
                 not item
@@ -140,10 +133,10 @@ def notify(request):
                     data["items"].append(item)
                 item["done"] = True
                 write(
-                    dict(
-                        expected=hashlib.md5(raw).hexdigest(),
-                        text=json.dumps(data) + "\n",
-                    )
+                    {
+                        "expected": hashlib.md5(raw).hexdigest(),
+                        "text": json.dumps(data) + "\n",
+                    }
                 )
             elif request["action"] in ("5", "10", "15", "30"):
                 record["snooze"] = now + int(request["action"]) * 60000
@@ -162,6 +155,10 @@ def run(request):
         )
         return "ok"
     if op in ("export", "import", "sync"):
+        import calendar_tools
+
+        if Path(sys.prefix) != calendar_tools.environment:
+            return "missingLib"
         try:
             import exchange
         except ImportError:
@@ -170,26 +167,10 @@ def run(request):
         if op == "export":
             atomic(folder / "daybook.ics", exchange.export(data["items"]))
             return "exported"
-        config = (
-            Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
-            / "daybook/vdirsyncer"
-        )
-        if op == "sync" and config.is_file():
+        if op == "sync" and calendar_tools.config.is_file():
             # Only an explicitly configured, previously discovered Daybook pair.
             subprocess.run(
-                [
-                    "uv",
-                    "run",
-                    "--offline",
-                    "--no-project",
-                    "--with",
-                    "vdirsyncer[google]==0.21.0",
-                    "vdirsyncer",
-                    "-c",
-                    str(config),
-                    "sync",
-                    "daybook",
-                ],
+                calendar_tools.provider("sync"),
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
@@ -218,7 +199,7 @@ if __name__ == "__main__":
     os.umask(0o077)
     try:
         request = (
-            dict(op="action", action=sys.argv[1], token=sys.argv[2])
+            {"op": "action", "action": sys.argv[1], "token": sys.argv[2]}
             if len(sys.argv) == 3
             else json.loads(sys.stdin.readline())
         )

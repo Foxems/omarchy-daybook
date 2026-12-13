@@ -1,14 +1,45 @@
 import hashlib
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+repo = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(repo))
+import calendar_tools
 import daybook
+
+if Path(sys.prefix) != calendar_tools.environment:
+    with tempfile.TemporaryDirectory() as tmp:
+        env = dict(os.environ, XDG_DATA_HOME=tmp, UV_OFFLINE="1")
+        subprocess.run(
+            ["python3", "-I", repo / "calendar_tools.py", "setup"], env=env, check=True
+        )
+        python = next(Path(tmp).glob("daybook/calendar-tools/*/bin/python"))
+        # A changed lock must not reuse the existing environment. Bad hashes
+        # must fail even when all the wheels are already in the local cache.
+        script = shutil.copy(repo / "calendar_tools.py", tmp)
+        lock = (repo / "calendar.lock").read_text()
+        (Path(tmp) / "calendar.lock").write_text(
+            re.sub(r"sha256:[0-9a-f]{64}", "sha256:" + "0" * 64, lock)
+        )
+        rejected = subprocess.run(
+            ["python3", "-I", script, "setup"],
+            env=env,
+            capture_output=True,
+            check=False,
+        )
+        assert rejected.returncode and b"hash mismatch" in rejected.stderr.lower()
+        missing = subprocess.run(["python3", "-I", script, "run"], env=env, check=False)
+        assert missing.returncode == 2
+        subprocess.run([python, "-I", "-B", __file__], env=env, check=True)
+    sys.exit(0)
+
 import exchange
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -16,28 +47,30 @@ with tempfile.TemporaryDirectory() as tmp:
     daybook.agenda = folder / "test.json"
     daybook.folder = folder
     daybook.alerts = folder / "alerts"
-    item = dict(
-        id="abc",
-        day="2026-12-14",
-        time="09:30",
-        end="10:45",
-        done=False,
-        title='<img src="https://example.invalid"> & tea',
-        category="work",
-        notes="Žluťoučký, test",
-        repeat="week",
-        interval=2,
-        until="2027-02-01",
-        skip=["2026-12-28"],
-        remind=10,
-        color="#74a4cc",
-        location="Praha, Karlín",
-    )
-    raw = json.dumps(dict(version=2, items=[item], prefs={"private": False})).encode()
+    item = {
+        "id": "abc",
+        "day": "2026-12-14",
+        "time": "09:30",
+        "end": "10:45",
+        "done": False,
+        "title": '<img src="https://example.invalid"> & tea',
+        "category": "work",
+        "notes": "Žluťoučký, test",
+        "repeat": "week",
+        "interval": 2,
+        "until": "2027-02-01",
+        "skip": ["2026-12-28"],
+        "remind": 10,
+        "color": "#74a4cc",
+        "location": "Praha, Karlín",
+    }
+    raw = json.dumps(
+        {"version": 2, "items": [item], "prefs": {"private": False}}
+    ).encode()
     daybook.agenda.write_bytes(raw)
     alarm = {
         "op": "alert",
-        "batch": [dict(key="abc/2026-12-14/09:30/10")],
+        "batch": [{"key": "abc/2026-12-14/09:30/10"}],
         "expected": hashlib.md5(raw).hexdigest(),
         "labels": ["Alarm", "Done", "Later"],
     }
@@ -46,9 +79,14 @@ with tempfile.TemporaryDirectory() as tmp:
         daybook.run(alarm)
         assert send.call_count == 1
         args = send.call_args.args[0]
-        assert "<" not in args[4] and "tea" in args[4]
+        assert args[4] == "09:30  ·  Alarm"
+        for arg in args:
+            assert all(
+                text not in arg
+                for text in ("tea", "example.invalid", item["notes"], item["location"])
+            )
         token = args[-1]
-        daybook.run(dict(op="action", action="10", token=token))
+        daybook.run({"op": "action", "action": "10", "token": token})
         daybook.run(alarm)
         assert send.call_count == 1
         history = json.loads(daybook.alerts.read_bytes())
@@ -56,7 +94,9 @@ with tempfile.TemporaryDirectory() as tmp:
         daybook.alerts.write_text(json.dumps(history))
         daybook.run(alarm)
         assert send.call_count == 2
-        daybook.run(dict(op="action", action="done", token=send.call_args.args[0][-1]))
+        daybook.run(
+            {"op": "action", "action": "done", "token": send.call_args.args[0][-1]}
+        )
         series, done = json.loads(daybook.agenda.read_bytes())["items"]
         assert done["done"] and not series["done"] and done["day"] in series["skip"]
 
@@ -97,26 +137,12 @@ path = "{folder}/sources/mirror/"
 fileext = ".ics"
 ''')
     (folder / "sources/mirror").mkdir()
-    subprocess.run(
-        [
-            "uv",
-            "run",
-            "--offline",
-            "--no-project",
-            "--with",
-            "vdirsyncer[google]==0.21.0",
-            "vdirsyncer",
-            "-c",
-            str(config),
-            "discover",
-            "daybook",
-        ],
-        check=True,
-        stdin=subprocess.DEVNULL,
-    )
-    with patch.dict(os.environ, XDG_CONFIG_HOME=tmp):
+    with patch.object(calendar_tools, "config", config):
+        subprocess.run(
+            calendar_tools.provider("discover"), check=True, stdin=subprocess.DEVNULL
+        )
         result = json.loads(
-            daybook.run(dict(op="sync", snapshot=json.dumps(dict(items=[]))))
+            daybook.run({"op": "sync", "snapshot": json.dumps({"items": []})})
         )
         assert len(result["items"]) == 2
     print("Notifications, snooze, done, ICS and source refresh passed")

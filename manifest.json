@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "foxems.daybook",
   "name": "Daybook",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "author": "Foxems",
   "license": "MIT",
   "description": "A clock with a month planner, timed entries and a searchable local agenda.",

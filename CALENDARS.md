@@ -1,12 +1,19 @@
 # Calendar exchange
 
-Local tasks, reminders and backups require only the Omarchy shell and Python. Calendar conversion uses [icalendar](https://icalendar.readthedocs.io/); remote calendars use [vdirsyncer](https://vdirsyncer.pimutils.org/en/stable/). The shell runs `uv` in **offline mode**. Prepare its cache once in a terminal, using the same user as the shell:
+Local tasks, reminders and backups require only the Omarchy shell and Python. Optional ICS conversion uses [icalendar](https://icalendar.readthedocs.io/) and provider refresh uses [vdirsyncer](https://vdirsyncer.pimutils.org/en/stable/). **Upgrading from 0.5.0?** The previous uv cache warmup no longer enables calendar tools.
+
+## Prepare the calendar environment
+
+With `uv` and Python 3.14 installed, review [calendar.lock](calendar.lock) and run this once as your desktop user. Setup may download wheels. The plugin never runs setup on its own.
 
 ```sh
-uv run --no-project --with icalendar==6.3.2 python -c 'import icalendar'
+cd "${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/plugins/foxems.daybook"
+python3 -I calendar_tools.py setup
 ```
 
-If you clear the uv cache, repeat this step. In Settings, scroll down to **Open data folder**. The default is `~/.local/share/daybook/`, or `$XDG_DATA_HOME/daybook/`.
+Setup requires exact versions and SHA-256 hashes for both adapters and all transitive dependencies. It accepts wheels only and checks the installed dependency set before making the environment available. The private environment lives under `$XDG_DATA_HOME/daybook/calendar-tools/` (normally `~/.local/share/daybook/calendar-tools/`). It is keyed by the lock digest and Python ABI. After a lock or Python minor version change, review the new lock and repeat setup. Daybook will not fall back to global packages or resolve dependencies at runtime.
+
+In Settings, scroll down to **Open data folder**. The default is `~/.local/share/daybook/`, or `$XDG_DATA_HOME/daybook/`.
 
 ## One-time exchange
 
@@ -24,11 +31,7 @@ You can use your own sync tool to populate that folder. Or follow the steps belo
 
 ## Optional provider adapter
 
-1. Cache the adapter and open the data folder once to create `sources/`:
-
-   ```sh
-   uv run --no-project --with 'vdirsyncer[google]==0.21.0' vdirsyncer --version
-   ```
+1. Complete setup above and open the data folder once to create `sources/`.
 
 2. Create a private vdirsyncer configuration at `$XDG_CONFIG_HOME/daybook/vdirsyncer` (default `~/.config/daybook/vdirsyncer`). Use a dedicated pair called `daybook`. The example assumes default XDG paths and a single public HTTPS calendar feed. Use a feed you trust.
 
@@ -57,8 +60,8 @@ You can use your own sync tool to populate that folder. Or follow the steps belo
 4. Discover the pair interactively before using the button. Only approve creation of a **local** mirror. Run discovery again after changing collections.
 
    ```sh
-   uv run --offline --no-project --with 'vdirsyncer[google]==0.21.0' \
-     vdirsyncer -c "${XDG_CONFIG_HOME:-$HOME/.config}/daybook/vdirsyncer" discover daybook
+   cd "${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/plugins/foxems.daybook"
+   python3 -I calendar_tools.py discover
    ```
 
 5. Click **Refresh calendar sources** and confirm. When the dedicated configuration exists, the helper runs `sync daybook` with a 20-second timeout before reading the local mirror. If sync fails, the current agenda stays in place. For diagnostics run the preceding command with `sync` instead of `discover`. Remove the dedicated configuration from that path to return to file-only refresh.

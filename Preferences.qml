@@ -10,7 +10,7 @@ ColumnLayout {
   id: root
   required property var planner
   readonly property var repo: planner.repository
-  readonly property string runningVersion: "0.5.0"
+  readonly property string runningVersion: "0.5.1"
   property string installed: ""
   property string confirm: ""
   signal dismiss()
@@ -177,8 +177,8 @@ ColumnLayout {
       Section { title: tr.t("notifications") }
       Setting { key: "reminder"; choices: [-1,0,5,10,15,30,60] }
       Setting { key: "snooze"; choices: [10,5,15,30] }
-      Setting { key: "private"; initial: true }
       Section { title: tr.t("bar") }
+      Setting { key: "private"; initial: true }
       Setting { key: "window"; choices: [0,15,30,60,120,240] }
       Setting { key: "count" }
       Setting { key: "overdue" }

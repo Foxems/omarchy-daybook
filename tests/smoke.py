@@ -13,6 +13,7 @@ with tempfile.TemporaryDirectory() as directory:
         shutil.copytree(shell / name, work / name)
     shutil.copytree(repo / "i18n", work / "plugin/i18n")
     shutil.copy(repo / "manifest.json", work / "plugin")
+    shutil.copy(repo / "calendar.lock", work / "plugin")
     for ext in ("*.qml", "*.js", "*.py"):
         for path in repo.glob(ext):
             shutil.copy(path, work / "plugin")
@@ -27,8 +28,15 @@ with tempfile.TemporaryDirectory() as directory:
         QT_QUICK_BACKEND="software",
     )
     env.pop("WAYLAND_DISPLAY", None)
+    if env.get("EXCHANGE"):
+        subprocess.run(
+            ["python3", "-I", work / "plugin/calendar_tools.py", "setup"],
+            env=dict(env, UV_OFFLINE="1"),
+            check=True,
+        )
     result = subprocess.run(
         ["qs", "--no-color", "-p", directory],
+        check=False,
         env=env,
         timeout=8,
         text=True,
@@ -51,7 +59,7 @@ with tempfile.TemporaryDirectory() as directory:
         print("\n".join(line for line in result.stdout.splitlines() if "BENCH" in line))
     if os.environ.get("NARROW"):
         if os.environ.get("PREVIEW"):
-            shutil.copy(work / "edit.png",repo / "assets/narrow.png")
+            shutil.copy(work / "edit.png", repo / "assets/narrow.png")
     elif os.environ.get("PREVIEW"):
         shutil.copy(work / "preview.png", repo)
         for name in ("week.png", "settings.png", "edit.png", "empty.png"):
