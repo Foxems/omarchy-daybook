@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Commons
 import qs.Commons as Commons
@@ -13,7 +14,9 @@ Rectangle {
   property bool keyboard: false
   signal clicked()
   readonly property bool hot: hover.containsMouse || activeFocus
-  readonly property color ink: Commons.Color.popups.text
+  readonly property var popupColors: Commons.Color.popups
+  readonly property var fonts: Style.font
+  readonly property color ink: popupColors.text
   readonly property color accent: Commons.Color.accent
   Accessible.role: Accessible.Button
   Accessible.name: description
@@ -34,8 +37,8 @@ Rectangle {
     anchors.centerIn: parent
     textFormat: Text.PlainText
     visible: !chip.icon
-    font.family: Style.font.family
-    font.pixelSize: Style.font.body
+    font.family: chip.fonts.family
+    font.pixelSize: chip.fonts.body
     font.bold: chip.chosen || chip.primary
     color: chip.primary ? Commons.Color.background : chip.chosen || chip.hot ? chip.accent : chip.ink
   }
@@ -44,7 +47,7 @@ Rectangle {
     active: !!chip.icon
     sourceComponent: OpticalGlyph {
       text: chip.icon
-      fontSize: Style.font.iconLarge
+      fontSize: chip.fonts.iconLarge
       paintedSize: Style.space(chip.icon === "󰅖" ? 11 : 15)
       opacity: chip.icon === "󰅖" && !chip.hot ? 0.65 : 1
       color: caption.color

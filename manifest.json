@@ -13,7 +13,7 @@
     "description": "Calendar and daily agenda",
     "category": "Time",
     "allowMultiple": false,
-    "defaultSection": "center"
+    "defaultSection": "centerEnd"
   },
   "omarchy": { "clonedFrom": "omarchy.clock" }
 }

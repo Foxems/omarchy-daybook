@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import qs.Commons
@@ -14,7 +15,9 @@ PanelKeyCatcher {
   required property int weekStart
   signal changeStart()
   readonly property var locale: Qt.locale(I18n.formatLocale)
-  readonly property color ink: Commons.Color.popups.text
+  readonly property var popupColors: Commons.Color.popups
+  readonly property var fonts: Style.font
+  readonly property color ink: popupColors.text
   readonly property color accent: Commons.Color.accent
   readonly property color wash: Qt.alpha(ink, 0.07)
   readonly property int gap: Style.space(12)
@@ -57,6 +60,7 @@ PanelKeyCatcher {
   readonly property int completed: entries.filter(r => r.item.done).length
   readonly property var visibleEntries: mode === "day" && !expanded && prefs.collapse !== false && completed
     ? entries.filter(r => !r.item.done) : entries
+  readonly property var currentRow: keyboardList ? visibleEntries[list.currentIndex] : null
   readonly property var overdue: prefs.showLate !== false && summary.late ? Agenda.rows(repository.items,todayKey,"late","",filter) : []
   readonly property var lateRows: mode === "day" && selected === todayKey ? overdue : []
   Connections {
@@ -182,7 +186,7 @@ PanelKeyCatcher {
   }
   function dropAt(point) {
     const pos = calendar.mapFromItem(point,0,0)
-    const cell = calendar.childAt(pos.x,pos.y)
+    const cell = calendar.childAt(pos.x,pos.y) as CalendarCell
     destination = cell && cell.day ? cell.day.key : ""
   }
   function finishDrag() {
@@ -192,22 +196,22 @@ PanelKeyCatcher {
     destination = ""
   }
   onTodayKeyChanged: if (prefs && !composing) reset()
-  onActiveFocusChanged: if (activeFocus && draft && editor.item) editor.item.resume()
+  onActiveFocusChanged: if (activeFocus && draft && editor.item) (editor.item as Editor).resume()
   onMoveRequested: (dx, dy) => {
     if (keyboardList && dy) list.currentIndex = Math.max(0,Math.min(list.count-1,list.currentIndex+dy))
     else step(dx + 7 * dy, 0)
   }
   onActivateRequested: {
-    if (keyboardList && list.currentItem) edit(list.currentItem.modelData.index,list.currentItem.entry)
+    if (currentRow) edit(currentRow.index,currentRow.item)
     else {
       if (mode === "late") switchMode("day")
       input.forceActiveFocus()
     }
   }
-  onDeleteRequested: if (keyboardList && list.currentItem) modify(list.currentItem.modelData.index,true,list.currentItem.entry)
+  onDeleteRequested: if (currentRow) modify(currentRow.index,true,currentRow.item)
   onTextKey: t => {
     if (t === "g") { keyboardList = !keyboardList; list.currentIndex = 0 }
-    else if (t === "c" && keyboardList && list.currentItem) modify(list.currentItem.modelData.index,false,list.currentItem.entry)
+    else if (t === "c" && currentRow) modify(currentRow.index,false,currentRow.item)
     else if (t === "u" && writable) repository.undo()
     else if (t === "v") timeline = !timeline
     else if (t === "[") step(0, -1)
@@ -222,12 +226,18 @@ PanelKeyCatcher {
   component Label: Text {
     textFormat: Text.PlainText
     color: root.ink
-    font.family: Style.font.family
-    font.pixelSize: Style.font.body
+    font.family: root.fonts.family
+    font.pixelSize: root.fonts.body
     verticalAlignment: Text.AlignVCenter
     elide: Text.ElideRight
   }
   component Chip: DayButton {}
+  component CalendarCell: Item {
+    required property int index
+    readonly property int rowNumber: Math.floor(index / 8)
+    readonly property int col: index % 8
+    readonly property var day: rowNumber && col ? root.weeks[rowNumber - 1].days[col - 1] : null
+  }
 
   GridLayout {
     anchors.fill: parent
@@ -255,13 +265,14 @@ PanelKeyCatcher {
           Layout.fillWidth: true
           Layout.preferredHeight: Style.space(30)
           font.bold: true
-          font.pixelSize: Style.font.heading
+          font.pixelSize: root.fonts.heading
           text: root.locale.standaloneMonthName(root.date.getMonth(), Locale.LongFormat)
                 + " " + root.date.toLocaleDateString(root.locale, "yyyy")
           MouseArea {
             anchors.fill: parent
             hoverEnabled: true
-            PanelToolTip { visible: parent.containsMouse; text: tr.t("pickMonth") }
+            id: monthPointer
+            PanelToolTip { visible: monthPointer.containsMouse; text: tr.t("pickMonth") }
             cursorShape: Qt.PointingHandCursor
             onClicked: { root.picking = !root.picking; root.timeline = false }
           }
@@ -276,9 +287,9 @@ PanelKeyCatcher {
         Layout.fillWidth: true
         Layout.fillHeight: true
         columns: 3
-        Chip { label: "-10"; onClicked: root.step(0,-120), root.picking = true }
-        Chip { label: "-1"; onClicked: root.step(0,-12), root.picking = true }
-        Chip { label: "+1"; onClicked: root.step(0,12), root.picking = true }
+        Chip { label: "-10"; onClicked: { root.step(0,-120); root.picking = true } }
+        Chip { label: "-1"; onClicked: { root.step(0,-12); root.picking = true } }
+        Chip { label: "+1"; onClicked: { root.step(0,12); root.picking = true } }
         Repeater {
           model: 12
           delegate: Chip {
@@ -289,7 +300,7 @@ PanelKeyCatcher {
             onClicked: root.step(0,index-root.month)
           }
         }
-        Chip { label: "+10"; onClicked: root.step(0,120), root.picking = true }
+        Chip { label: "+10"; onClicked: { root.step(0,120); root.picking = true } }
       }
       Loader {
         Layout.fillHeight: true
@@ -316,13 +327,9 @@ PanelKeyCatcher {
         }
         Repeater {
           model: 56
-          delegate: Item {
+          delegate: CalendarCell {
             id: cell
             objectName: day ? "day-"+day.key : ""
-            required property int index
-            readonly property int rowNumber: Math.floor(index / 8)
-            readonly property int col: index % 8
-            readonly property var day: rowNumber && col ? root.weeks[rowNumber - 1].days[col - 1] : null
             readonly property bool chosen: !!day && day.key === root.selected
             readonly property var bucket: day ? root.marks[day.key] || [] : []
             width: calendar.width / 8
@@ -339,7 +346,7 @@ PanelKeyCatcher {
             Label {
               anchors.centerIn: parent
               anchors.verticalCenterOffset: cell.day && cell.height < Style.space(36) && cell.bucket.length ? -Style.space(3) : 0
-              font.pixelSize: cell.day ? Style.font.subtitle : Style.font.bodySmall
+              font.pixelSize: cell.day ? root.fonts.subtitle : root.fonts.bodySmall
               font.bold: cell.chosen || !!cell.day && cell.day.today
               text: cell.day ? I18n.formatNumber(cell.day.day)
                 : cell.rowNumber ? root.prefs.numbers === false ? "" : I18n.formatNumber(root.weeks[cell.rowNumber - 1].week)
@@ -431,11 +438,11 @@ PanelKeyCatcher {
         Label {
           text: tr.t("year").arg(root.date.toLocaleDateString(root.locale, "yyyy"))
           opacity: 0.7
-          font.pixelSize: Style.font.bodySmall
+          font.pixelSize: root.fonts.bodySmall
         }
         Rectangle {
           Layout.fillWidth: true
-          height: Style.space(4)
+          implicitHeight: Style.space(4)
           color: root.wash
           Rectangle {
             height: parent.height
@@ -473,7 +480,7 @@ PanelKeyCatcher {
         active: !!root.draft
         focus: active
         sourceComponent: Editor { planner: root }
-        onLoaded: item.forceActiveFocus()
+        onLoaded: (item as Editor).forceActiveFocus()
       }
       ColumnLayout {
         visible: !editor.active
@@ -511,7 +518,7 @@ PanelKeyCatcher {
             Layout.leftMargin: Style.space(9)
             Layout.preferredHeight: Style.space(30)
             font.bold: true
-            font.pixelSize: Style.font.heading
+            font.pixelSize: root.fonts.heading
             text: root.mode === "search" ? tr.t("all") : root.mode === "late" ? tr.t("before")
               : root.date.toLocaleDateString(root.locale, "dddd d MMMM")
           }
@@ -524,7 +531,7 @@ PanelKeyCatcher {
         Rectangle {
           Layout.fillWidth: true
           visible: root.mode === "day" && root.entries.length > 0
-          height: Style.space(3)
+          implicitHeight: Style.space(3)
           color: root.wash
           Rectangle {
             height: parent.height
@@ -557,8 +564,8 @@ PanelKeyCatcher {
             clip: true
             maximumLength: 320
             color: root.ink
-            font.family: Style.font.family
-            font.pixelSize: Style.font.body
+            font.family: root.fonts.family
+            font.pixelSize: root.fonts.body
             selectByMouse: true
             selectionColor: root.accent
             selectedTextColor: Commons.Color.background
@@ -626,7 +633,7 @@ PanelKeyCatcher {
               width: Style.space(30)
               height: width
               paintedSize: Style.space(25)
-              fontSize: Style.font.display
+              fontSize: root.fonts.display
               text: root.mode === "search" ? "󰍉" : root.completed ? "󰱄" : "󰭦"
               color: root.ink
               opacity: 0.45
@@ -651,8 +658,8 @@ PanelKeyCatcher {
               onClicked: root.modify(line.modelData.index, false,line.entry)
             }
             Rectangle {
-              width: Style.space(3)
-              height: Style.space(19)
+              implicitWidth: Style.space(3)
+              implicitHeight: Style.space(19)
               color: Agenda.eventColor(line.entry,root.prefs,root.accent)
             }
             Item {
@@ -664,14 +671,14 @@ PanelKeyCatcher {
                 Label {
                   visible: root.mode !== "day"
                   text: new Date(line.entry.day + "T12:00:00").toLocaleDateString(root.locale, "ddd d MMM yyyy")
-                  font.pixelSize: Style.font.bodySmall
+                  font.pixelSize: root.fonts.bodySmall
                   opacity: 0.7
                 }
                 RowLayout {
                   width: parent.width
                   Label {
                     Layout.preferredWidth: Style.space(89)
-                    font.pixelSize: Style.font.bodySmall
+                    font.pixelSize: root.fonts.bodySmall
                     color: line.entry.time ? root.accent : root.ink
                     opacity: line.entry.time ? 1 : 0.7
                     text: line.entry.time ? line.entry.time + (line.entry.end ? "–"+line.entry.end : "") : tr.t("allDay")
@@ -735,7 +742,7 @@ PanelKeyCatcher {
         Label {
           Layout.fillWidth: true
           horizontalAlignment: Text.AlignHCenter
-          font.pixelSize: Style.font.bodySmall
+            font.pixelSize: root.fonts.bodySmall
           opacity: 0.7
           text: tr.t(root.composing ? "keysEdit" : "keys")
         }

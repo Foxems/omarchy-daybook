@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Commons
 import qs.Ui
@@ -17,14 +18,15 @@ Panel {
     const entry = Object.assign({}, settings, {
       id: moduleName, weekStartDay: Model.weekStartSettingName(Model.toggledWeekStart(weekStart))
     })
-    settings = entry
     if (hostWidget) hostWidget.settings = entry
-    if (bar && bar.shell) bar.shell.updateEntryInline(moduleName, entry)
+    if (hostWidget && hostWidget.barApi && hostWidget.barApi.shell)
+      hostWidget.barApi.shell.updateEntryInline(moduleName, entry)
   }
 
   function open() {
     if (hostWidget) hostWidget.repository.start()
-    if (panel.loadedContent && !panel.loadedContent.composing) panel.loadedContent.reset()
+    const planner = panel.loadedContent as Planner
+    if (planner && !planner.composing) planner.reset()
     controller.show()
   }
   function toggle() { opened ? close() : open() }
@@ -48,7 +50,7 @@ Panel {
       onChangeStart: root.toggleWeekStart()
       onCloseRequested: root.close()
       onTabRequested: direction => {
-        if (root.bar) root.bar.switchPanelFrom(root.hostWidget, direction)
+        if (root.hostWidget.barApi) root.hostWidget.barApi.switchPanelFrom(root.hostWidget, direction)
       }
     }
   }

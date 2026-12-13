@@ -28,6 +28,10 @@ Daybook replaces `omarchy.clock` in its existing slot. Click the clock or use **
 
 Already installed? Run `omarchy plugin update foxems.daybook`. Open the gear to check the running version. A second version after an arrow means the manifest on disk is newer or different; reload the shell if needed. The first save upgrades a v1 agenda and keeps the old file as a previous version.
 
+## Removal
+
+Run `omarchy plugin remove foxems.daybook` and confirm the prompt. Omarchy restores the stock clock if Daybook was enabled. Your agenda, reminder history and backups remain in the data directory. To switch back temporarily without uninstalling, use `omarchy plugin disable foxems.daybook`.
+
 ## Plan your day
 
 Select a date and press **N** or click **+**. The editor takes titles literally, so “Friday dinner” stays on the day you choose.
@@ -91,6 +95,8 @@ Dates and times are local. Relative dates use **today**, not the currently brows
 
 Use the bell dropdown on a timed entry for **off / at start / 5 / 10 / 15 / 30 / 60 minutes**, or add `~45m` in Quick Add for a custom lead of up to one week. Set a default under Settings → Notifications. No alerts are enabled by default.
 
+Quick Add reminders require a start time. Use `Tomorrow 09:00 Coffee ~10m` for an alert at 08:50, or `Tomorrow Coffee` for an all-day entry without an alert.
+
 Daybook uses the bar clock, not an extra polling service. While the widget is enabled, due alerts are delivered in batches of up to five per minute. On wake or restart it catches up on the last 24 hours. **Snooze** uses your preferred 5, 10, 15 or 30 minutes. **Done** completes just that occurrence. Delivery history is shared across monitors. Times follow the current time zone.
 
 The clock can show the remaining count, overdue count, and the next event within a configurable window. All three indicators start off. Titles are hidden in notifications and clock indicators unless you turn privacy off.
@@ -117,6 +123,7 @@ omarchy plugin enable foxems.daybook    # switch back
 
 ```sh
 omarchy plugin validate "$PWD"
+python tests/lint.py  # Qt 6 qmllint with Quickshell's qs.* import mapping
 omarchy agent look plugin "$PWD"
 node --test tests/model.test.cjs
 python tests/storage.py

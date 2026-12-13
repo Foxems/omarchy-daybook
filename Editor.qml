@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Window
@@ -14,7 +15,7 @@ FocusScope {
   readonly property bool series: existing && !!planner.source.repeat
   readonly property bool one: series && !planner.future
   readonly property var prefs: planner.prefs
-  readonly property var palette: ["#75aaff","#69c893","#bd9bf3","#e5bc5e","#ff6969","#f2995b"]
+  readonly property var swatches: ["#75aaff","#69c893","#bd9bf3","#e5bc5e","#ff6969","#f2995b"]
   readonly property var tags: [...new Set(["work","personal","health","finance","important","projects",
     ...Object.keys(prefs.colors || {}), ...planner.categories.filter(Boolean)])]
   property string kind: seed.end ? "range" : seed.time ? "at" : "allDay"
@@ -97,8 +98,8 @@ FocusScope {
   component Caption: Text {
     color: form.planner.ink
     textFormat: Text.PlainText
-    font.family: Style.font.family
-    font.pixelSize: Style.font.body
+    font.family: form.planner.fonts.family
+    font.pixelSize: form.planner.fonts.body
     verticalAlignment: Text.AlignVCenter
     elide: Text.ElideRight
   }
@@ -129,8 +130,8 @@ FocusScope {
       selectionColor: form.planner.accent
       selectedTextColor: Commons.Color.background
       clip: true
-      font.family: Style.font.family
-      font.pixelSize: Style.font.body
+      font.family: form.planner.fonts.family
+      font.pixelSize: form.planner.fonts.body
       selectByMouse: true
       activeFocusOnTab: true
       Accessible.name: box.hint
@@ -186,7 +187,7 @@ FocusScope {
       Layout.fillWidth: true
       Caption {
         Layout.fillWidth: true
-        font.pixelSize: Style.font.heading
+        font.pixelSize: form.planner.fonts.heading
         font.bold: true
         text: tr.t(form.existing ? "edit" : "add")
       }
@@ -211,7 +212,7 @@ FocusScope {
       implicitHeight: Style.space(38)
       hint: tr.t("title")
       input.objectName: "eventTitle"
-      input.font.pixelSize: Style.font.title
+      input.font.pixelSize: form.planner.fonts.title
       input.maximumLength: 180
       text: form.seed.title || ""
     }
@@ -320,8 +321,9 @@ FocusScope {
           Layout.fillWidth: true
           Caption { text: tr.t("color"); Layout.fillWidth: true }
           Repeater {
-            model: [""].concat(form.palette)
+            model: [""].concat(form.swatches)
             delegate: Item {
+              id: swatch
               required property string modelData
               objectName: "tint-"+modelData
               implicitHeight: Style.space(28)
@@ -343,10 +345,10 @@ FocusScope {
                 height: width
                 radius: width/2
                 color: parent.modelData || Agenda.categoryColor(form.category,form.prefs,form.planner.accent)
-                OpticalGlyph { anchors.fill: parent; text: "󰓼"; visible: !modelData; paintedSize: Style.space(10); color: Commons.Color.background }
+                OpticalGlyph { anchors.fill: parent; text: "󰓼"; visible: !swatch.modelData; paintedSize: Style.space(10); color: Commons.Color.background }
               }
               MouseArea { id: shade; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: form.tint = parent.modelData }
-              PanelToolTip { visible: shade.containsMouse; text: parent.modelData || tr.t("autoColor") }
+              PanelToolTip { visible: shade.containsMouse; text: swatch.modelData || tr.t("autoColor") }
             }
           }
         }
@@ -422,7 +424,7 @@ FocusScope {
     }
     RowLayout {
       Layout.fillWidth: true
-      Rectangle { width: Style.space(9); height: width; radius: width/2; color: form.eventTint }
+      Rectangle { implicitWidth: Style.space(9); implicitHeight: implicitWidth; radius: width/2; color: form.eventTint }
       Caption {
         Layout.fillWidth: true
         opacity: 0.85

@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Io
@@ -26,26 +27,26 @@ ColumnLayout {
   }
   component Caption: Text {
     color: root.planner.ink
-    font.family: Style.font.family
-    font.pixelSize: Style.font.body
+    font.family: root.planner.fonts.family
+    font.pixelSize: root.planner.fonts.body
     textFormat: Text.PlainText
     elide: Text.ElideRight
     verticalAlignment: Text.AlignVCenter
   }
   component Section: RowLayout {
     property alias title: heading.text
-    width: options.width
-    height: Style.space(34)
+    Layout.fillWidth: true
+    Layout.preferredHeight: Style.space(34)
     spacing: Style.space(10)
     Caption {
       id: heading
       font.capitalization: Font.AllUppercase
       font.bold: true
       font.letterSpacing: 1
-      font.pixelSize: Style.font.bodySmall
+      font.pixelSize: root.planner.fonts.bodySmall
       color: root.planner.accent
     }
-    Rectangle { Layout.fillWidth: true; height: 1; color: root.planner.wash }
+    Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: root.planner.wash }
   }
   component Setting: RowLayout {
     id: setting
@@ -53,8 +54,8 @@ ColumnLayout {
     property var choices: []
     property bool initial: false
     readonly property var current: root.repo.prefs[key] ?? (choices.length ? choices[0] : initial)
-    width: options.width
-    height: Style.space(37)
+    Layout.fillWidth: true
+    Layout.preferredHeight: Style.space(37)
     function caption(value) {
       if (typeof value === "number") {
         if (value < 0 || (key === "window" && value === 0)) return tr.t("off")
@@ -69,7 +70,7 @@ ColumnLayout {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
         onClicked: {
-          if (setting.choices.length) select.item.toggle()
+          if (setting.choices.length) (select.item as Picker).toggle()
           else root.repo.configure(setting.key,!setting.current)
         }
       }
@@ -125,7 +126,7 @@ ColumnLayout {
   }
   RowLayout {
     Layout.fillWidth: true
-    Caption { Layout.fillWidth: true; text: tr.t("settings"); font.pixelSize: Style.font.heading; font.bold: true }
+    Caption { Layout.fillWidth: true; text: tr.t("settings"); font.pixelSize: root.planner.fonts.heading; font.bold: true }
     DayButton { icon: "󰅖"; description: tr.t("back"); onClicked: root.dismiss() }
   }
   Flickable {
@@ -135,8 +136,9 @@ ColumnLayout {
     clip: true
     contentHeight: options.height
     boundsBehavior: Flickable.StopAtBounds
-    Column {
+    ColumnLayout {
       id: options
+      spacing: 0
       width: scroll.width-Style.space(8)
       Section { title: tr.t("appearance") }
       Setting { key: "defaultView"; choices: ["day","next","late"] }
@@ -149,18 +151,18 @@ ColumnLayout {
       Section { title: tr.t("agenda") }
       Setting { key: "collapse"; initial: true }
       Setting { key: "showLate"; initial: true }
-      Caption { text: tr.t("palette"); height: Style.space(32); color: root.planner.accent }
+      Caption { text: tr.t("palette"); Layout.preferredHeight: Style.space(32); color: root.planner.accent }
       Rectangle {
-        width: parent.width
-        height: Style.space(36)
+        Layout.fillWidth: true
+        implicitHeight: Style.space(36)
         color: root.planner.wash
         TextInput {
           id: colorField
           anchors.fill: parent
           anchors.margins: Style.space(6)
           color: root.planner.ink
-          font.family: Style.font.family
-          font.pixelSize: Style.font.body
+          font.family: root.planner.fonts.family
+          font.pixelSize: root.planner.fonts.body
           maximumLength: 34
           onAccepted: {
             const match = text.match(/^([\w\u00c0-\u024f-]{1,24})\s+(#[a-f0-9]{6})$/i)
@@ -185,7 +187,7 @@ ColumnLayout {
         model: ["backup","restore","previous","export","import","sync","folder"]
         delegate: Choice {
           required property string modelData
-          width: options.width
+          Layout.fillWidth: true
           title: tr.t(modelData)
           value: root.confirm === modelData ? tr.t("confirm") : I18n.rightToLeft ? "󰅁" : "󰅂"
           onPick: {
@@ -200,7 +202,7 @@ ColumnLayout {
       }
       Section { title: tr.t("about") }
       Caption {
-        height: Style.space(32)
+        Layout.preferredHeight: Style.space(32)
         text: "Daybook  " + root.runningVersion + (root.installed && root.installed !== root.runningVersion ? " → " + root.installed : "")
       }
     }

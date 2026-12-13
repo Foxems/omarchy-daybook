@@ -162,6 +162,7 @@ function parse(line, day, done, today) {
   if (extra.repeat === "weekday") {
     while (validDate(day) && [0,6].includes(new Date(day+"T12:00:00Z").getUTCDay())) day = shift(day,1)
   }
+  if (extra.remind !== undefined && !time) return null
   if (!validDate(day) || (time && !validTime(time)) || !title || title.length > 180 || /[\r\n]/.test(title)
       || extra.remind > 10080 || (extra.until && (!validDate(extra.until) || extra.until < day))) return null
   return Object.assign({ day, time, title, done }, extra)

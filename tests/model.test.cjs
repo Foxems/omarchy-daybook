@@ -69,6 +69,13 @@ test("quick add resolves relative dates and rejects reversed durations", () => {
   assert.equal(parse("11:00-10:00 Coffee",base,false), null)
 })
 
+test("Quick Add requires a start time for reminders, including at-start alerts", () => {
+  assert.equal(parse("Tomorrow Coffee ~10m",day,false), null)
+  assert.equal(parse("Every Monday Coffee ~0m",day,false), null)
+  assert.equal(parse("Tomorrow Coffee",day,false).time, "")
+  assert.equal(parse("Tomorrow 00:00 Coffee ~0m",day,false).remind, 0)
+})
+
 test("series jump across gaps and support skipping, detaching and splitting", () => {
   const {occurrences,change} = require("../Agenda.js")
   const item = {...parse("Every month Bills","2026-01-31",false),id:"bill"}

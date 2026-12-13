@@ -1,6 +1,8 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Commons
 import qs.Ui
+import "." as Daybook
 import "Model.js" as Model
 import "Agenda.js" as Agenda
 
@@ -16,8 +18,10 @@ BarWidget {
 
   property date displayDate: clock.date
   property alias repository: store
-  Store { id: store; Component.onCompleted: start() }
-  Alerts { repository: store; today: root.todayKey; minute: root.minute }
+  readonly property var barApi: bar
+  readonly property var barStyle: Style.bar
+  Daybook.Store { id: store; Component.onCompleted: start() }
+  Daybook.Alerts { repository: store; today: root.todayKey; minute: root.minute }
   readonly property string todayKey: Model.keyForDate(displayDate)
   readonly property double minute: Math.floor(displayDate.getTime()/60000)*60000
   readonly property var summary: Agenda.schedule(store.items,todayKey)
@@ -58,7 +62,6 @@ BarWidget {
 
   function refresh() {
     displayDate = new Date()
-    if (panelLoader.item && panelLoader.item.refresh) panelLoader.item.refresh()
   }
 
   // The timer stops during suspend, so after a wake the label kept the time
@@ -68,7 +71,6 @@ BarWidget {
   // calendar where it is.
   function resync() {
     clock.resync()
-    if (panelLoader.item && panelLoader.item.resync) panelLoader.item.resync()
   }
 
   function cycleFormat() {
@@ -77,14 +79,14 @@ BarWidget {
     if (next === "" || next === current) return
 
     var entry = { id: root.moduleName }
-    for (var key in root.settings) if (key !== "id") entry[key] = root.settings[key]
+    for (const key in root.settings) if (key !== "id") entry[key] = root.settings[key]
     entry[vertical ? "verticalFormat" : "format"] = next
 
     // Applied locally first so the label changes on the click itself; the
     // shell.json write comes back through the bar as the same value.
     root.settings = entry
-    if (root.bar && root.bar.shell && typeof root.bar.shell.updateEntryInline === "function")
-      root.bar.shell.updateEntryInline(root.moduleName, entry)
+    if (barApi && barApi.shell && typeof barApi.shell.updateEntryInline === "function")
+      barApi.shell.updateEntryInline(root.moduleName, entry)
   }
 
   // Day and month names follow the Omarchy language, not the system locale,
@@ -102,22 +104,22 @@ BarWidget {
   // ---- Calendar popup. Shape contract for shell.summon/hide/toggle
   //      routing: Bar.findPanelWidget requires open/close/opened on the
   //      bar-widget root.
-  readonly property bool opened: panelLoader.item ? panelLoader.item.opened === true : false
+  readonly property bool opened: plannerPanel.opened
 
   function open() {
-    if (panelLoader.item) panelLoader.item.open()
+    plannerPanel.open()
   }
 
   function close() {
-    if (panelLoader.item) panelLoader.item.close()
+    plannerPanel.close()
   }
 
   function togglePanel() {
-    if (panelLoader.item) panelLoader.item.toggle()
+    plannerPanel.toggle()
   }
 
   function toggleWeekStart() {
-    if (panelLoader.item) panelLoader.item.toggleWeekStart()
+    plannerPanel.toggleWeekStart()
   }
 
   // The clock fills more slot than it paints a mark for, at both
@@ -126,47 +128,33 @@ BarWidget {
   // so the dot takes one line — the same mark every icon widget gets, rather
   // than a rule running the height of the whole stack.
   readonly property real openPanelIndicatorWidth: button.labelWidth
-  readonly property real openPanelIndicatorHeight: Math.max(Style.space(10), Math.round(Style.bar.iconSlot * 0.55))
+  readonly property real openPanelIndicatorHeight: Math.max(Style.space(10), Math.round(barStyle.iconSlot * 0.55))
 
   // Forwarded so this widget can stand in for the panel as the bar's popout
   // identity: Bar.requestPopout prefers closeForPopoutSwitch over close, and
   // KeyboardPanel reads popoutSwitchClosing back off its owner.
-  readonly property bool popoutSwitchClosing: panelLoader.item ? panelLoader.item.popoutSwitchClosing === true : false
+  readonly property bool popoutSwitchClosing: plannerPanel.popoutSwitchClosing
 
   function closeForPopoutSwitch() {
-    if (panelLoader.item) panelLoader.item.closeForPopoutSwitch()
-  }
-
-  function injectPanel() {
-    var target = panelLoader.item
-    if (!target) return
-    if ("bar" in target) target.bar = root.bar
-    if ("settings" in target) target.settings = root.settings
-    if ("anchorItem" in target) target.anchorItem = button
-    if ("hostWidget" in target) target.hostWidget = root
+    plannerPanel.closeForPopoutSwitch()
   }
 
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
-  onBarChanged: injectPanel()
-  onSettingsChanged: injectPanel()
-
-  WallClock {
+  Daybook.WallClock {
     id: clock
     step: root.showsSeconds ? 1000 : 60000
     onDateChanged: root.displayDate = date
   }
 
-  Loader {
-    id: panelLoader
-    active: true
-    source: Qt.resolvedUrl("Panel.qml")
+  Daybook.Panel {
+    id: plannerPanel
+    bar: root.bar
+    settings: root.settings
+    anchorItem: button
+    hostWidget: root
     visible: false
-    onLoaded: {
-      root.injectPanel()
-      Qt.callLater(root.injectPanel)
-    }
   }
 
   ShellIpc {
@@ -190,7 +178,7 @@ BarWidget {
     text: root.vertical ? "" : root.displayText + root.suffix
     labelVisible: !root.vertical
     hasVisualContent: root.vertical ? root.verticalLines.length > 0 : text !== ""
-    fixedHeight: root.vertical ? root.verticalLines.length * Style.bar.iconSlot : -1
+    fixedHeight: root.vertical ? root.verticalLines.length * root.barStyle.iconSlot : -1
     horizontalMargin: 8.75
     verticalPadding: 8.75
     tooltipText: strings.t("tooltip")
@@ -200,7 +188,7 @@ BarWidget {
 
     onPressed: function(b) {
       if (b === Qt.RightButton) root.cycleFormat()
-      else if (b === Qt.MiddleButton) { if (root.bar) root.bar.run("omarchy-menu-timezone") }
+      else if (b === Qt.MiddleButton) { if (root.barApi) root.barApi.run("omarchy-menu-timezone") }
       else root.togglePanel()
     }
 
@@ -214,7 +202,7 @@ BarWidget {
         OpticalGlyph {
           required property string modelData
           width: button.width
-          height: Style.bar.iconSlot
+          height: root.barStyle.iconSlot
           text: modelData
           fontFamily: button.fontFamily
           fontSize: modelData.length > 3
