@@ -23,6 +23,7 @@ Panel {
   }
 
   function open() {
+    if (hostWidget) hostWidget.repository.start()
     if (panel.loadedContent && !panel.loadedContent.composing) panel.loadedContent.reset()
     controller.show()
   }
@@ -40,6 +41,7 @@ Panel {
     content: Planner {
       anchors.fill: parent
       repository: root.hostWidget.repository
+      summary: root.hostWidget.summary
       minute: root.hostWidget.minute
       todayKey: Model.keyForDate(root.today)
       weekStart: root.weekStart

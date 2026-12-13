@@ -39,6 +39,7 @@ with tempfile.TemporaryDirectory() as directory:
         result.returncode
         or "Daybook passed" not in result.stdout
         or "WARN qml" in result.stdout
+        or "WARN scene" in result.stdout
         or "ERROR qml" in result.stdout
     ):
         raise SystemExit(result.stdout)
@@ -46,8 +47,13 @@ with tempfile.TemporaryDirectory() as directory:
     assert len(items) == 5 and items[-1]["done"] and items[0]["done"]
     if env.get("EXCHANGE"):
         assert (work / "daybook/daybook.ics").read_text().count("BEGIN:VEVENT") == 5
-    if os.environ.get("PREVIEW"):
+    if os.environ.get("BENCH"):
+        print("\n".join(line for line in result.stdout.splitlines() if "BENCH" in line))
+    if os.environ.get("NARROW"):
+        if os.environ.get("PREVIEW"):
+            shutil.copy(work / "edit.png",repo / "assets/narrow.png")
+    elif os.environ.get("PREVIEW"):
         shutil.copy(work / "preview.png", repo)
-        for name in ("week.png", "settings.png"):
+        for name in ("week.png", "settings.png","edit.png"):
             shutil.copy(work / name, repo / "assets")
     print("Daybook passed")

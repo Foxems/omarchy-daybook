@@ -40,7 +40,7 @@ PanelKeyCatcher {
   property string afterSave: ""
   readonly property var parsed: composing ? Agenda.parse(input.text,selected,source ? source.done : false,todayKey) : null
   readonly property var categories: ["", ...new Set(repository.items.map(v => v.category).filter(Boolean))]
-  readonly property var summary: Agenda.schedule(repository.items,todayKey)
+  property var summary: Agenda.schedule(repository.items,todayKey)
   readonly property var upcoming: summary.timed.find(v => v.at >= minute && v.event.day === todayKey)
   property string selected: todayKey
   readonly property date date: new Date(selected + "T12:00:00")
@@ -56,12 +56,13 @@ PanelKeyCatcher {
   property bool invalid: false
   readonly property bool composing: editing >= 0 || input.text.length > 0 && mode !== "search"
   readonly property bool writable: repository.ready && !repository.pending
-  readonly property var entries: Agenda.rows(repository.items, mode === "late" ? todayKey : selected, mode, mode === "search" ? input.text : "",filter)
+  readonly property var lookup: Agenda.buildIndex(repository.items)
+  readonly property var entries: Agenda.rows(lookup.items, mode === "late" ? todayKey : selected, mode, mode === "search" ? input.text : "",filter,lookup)
   readonly property int completed: entries.filter(r => r.item.done).length
   readonly property var visibleEntries: mode === "day" && !expanded && prefs.collapse !== false && completed
     ? entries.filter(r => !r.item.done) : entries
-  readonly property var lateRows: mode === "day" && selected === todayKey && prefs.showLate !== false && summary.late
-    ? Agenda.rows(repository.items,todayKey,"late","",filter) : []
+  readonly property var overdue: prefs.showLate !== false && summary.late ? Agenda.rows(repository.items,todayKey,"late","",filter) : []
+  readonly property var lateRows: mode === "day" && selected === todayKey ? overdue : []
   Connections {
     target: root.repository
     function onItemsChanged() { root.deleting = "" }
@@ -85,6 +86,7 @@ PanelKeyCatcher {
     alertMinutes = prefs.reminder === undefined ? -1 : prefs.reminder
     notes.clear()
     input.clear()
+    repository.status = ""
     invalid = false
     forceActiveFocus()
   }
@@ -145,15 +147,22 @@ PanelKeyCatcher {
     if (mode === "search" || !writable) return
     let next = repository.items.slice()
     if (source && JSON.stringify(next.find(i => i.id === source.id)) !== original) {
-      invalid = true
+      repository.status = "conflict"
       return
     }
     if (!parsed) { invalid = true; return }
+    if (source && future && parsed.day < source.day && repository.items.find(i=>i.id===source.id).day !== source.day) {
+      invalid = true
+      return
+    }
     const item = Object.assign({},parsed,{pin:pinned,notes:notes.text})
     if (!item.repeat && repeatRule) { item.repeat = repeatRule; item.interval = period }
     if (!item.repeat) delete item.until
     if (source && item.repeat && source.skip) item.skip = source.skip
     if (item.time && item.remind === undefined && alertMinutes >= 0) item.remind = alertMinutes
+    if (item.repeat === "weekday") {
+      while ([0,6].includes(new Date(item.day+"T12:00:00").getDay())) item.day = Agenda.shift(item.day,1)
+    }
     if (!source) next.push(item)
     else next = Agenda.change(next,source,item,future)
     if (!repository.save(next)) {
@@ -177,7 +186,7 @@ PanelKeyCatcher {
     destination = cell && cell.day ? cell.day.key : ""
   }
   function finishDrag() {
-    if (destination && dragging && !dragging.external && destination !== dragging.day && writable)
+    if (destination && dragging && !dragging.external && destination !== dragging.day && writable && repository.items.some(i=>i.id===dragging.id))
       repository.save(Agenda.change(repository.items,dragging,Object.assign({},dragging,{day:destination}),false))
     dragging = null
     destination = ""
@@ -185,7 +194,7 @@ PanelKeyCatcher {
   function cycleFilter() {
     filter = categories[(categories.indexOf(filter)+1)%categories.length]
   }
-  onTodayKeyChanged: if (!composing) reset()
+  onTodayKeyChanged: if (prefs && !composing) reset()
   onMoveRequested: (dx, dy) => {
     if (keyboardList && dy) list.currentIndex = Math.max(0,Math.min(list.count-1,list.currentIndex+dy))
     else step(dx + 7 * dy, 0)
@@ -320,6 +329,7 @@ PanelKeyCatcher {
           model: 56
           delegate: Item {
             id: cell
+            objectName: day ? "day-"+day.key : ""
             required property int index
             readonly property int rowNumber: Math.floor(index / 8)
             readonly property int col: index % 8
@@ -525,7 +535,14 @@ PanelKeyCatcher {
             font.family: Style.font.family
             font.pixelSize: Style.font.body
             selectByMouse: true
-            onTextChanged: { root.invalid = false; root.deleting = "" }
+            selectionColor: root.accent
+            selectedTextColor: Commons.Color.background
+            readOnly: !!root.afterSave
+            onTextChanged: {
+              root.invalid = false
+              root.deleting = ""
+              if (root.parsed && root.parsed.remind !== undefined) root.alertMinutes = root.parsed.remind
+            }
             onActiveFocusChanged: if (activeFocus && !text && !root.source) root.alertMinutes = root.prefs.reminder === undefined ? -1 : root.prefs.reminder
             onAccepted: root.commit()
             Keys.onEscapePressed: {
@@ -563,9 +580,10 @@ PanelKeyCatcher {
           RowLayout {
             spacing: 0
             Chip {
-              label: tr.t(root.repeatRule === "year" ? "yearRule" : root.repeatRule || "once")
+              readonly property string rule: root.parsed && root.parsed.repeat || root.repeatRule
+              label: tr.t(rule === "year" ? "yearRule" : rule || "once")
               chosen: !!root.repeatRule
-              enabled: !root.source || !root.source.repeat || root.future
+              enabled: !(root.parsed && root.parsed.repeat) && (!root.source || !root.source.repeat || root.future)
               onClicked: {
                 const rules = ["","day","weekday","week","month","year"]
                 root.repeatRule = rules[(rules.indexOf(root.repeatRule)+1)%rules.length]
@@ -614,6 +632,8 @@ PanelKeyCatcher {
               font.pixelSize: Style.font.body
               verticalAlignment: TextInput.AlignVCenter
               selectByMouse: true
+              selectionColor: root.accent
+              selectedTextColor: Commons.Color.background
               onAccepted: root.commit()
               Keys.onEscapePressed: root.cancel()
               Label { anchors.fill: parent; visible: !notes.text; opacity: 0.6; text: tr.t("notes") }
@@ -630,6 +650,10 @@ PanelKeyCatcher {
             label: tr.t(root.deleting === "series" ? "delete" : "stop")
             onClicked: {
               if (root.deleting !== "series") { root.deleting = "series"; return }
+              if (JSON.stringify(root.repository.items.find(i=>i.id===root.source.id)) !== root.original) {
+                root.repository.status = "conflict"
+                return
+              }
               if (root.repository.save(Agenda.change(root.repository.items,root.source,null,true))) root.afterSave = root.selected
             }
           }
@@ -638,7 +662,7 @@ PanelKeyCatcher {
           Layout.fillWidth: true
           visible: root.repository.failed || root.invalid || !!root.repository.status
           text: tr.t(root.repository.failed ? "failure" : root.invalid ? "invalid" : root.repository.status || "failure")
-          color: Commons.Color.urgent
+          color: ["synced","exported","backed"].includes(root.repository.status) ? root.accent : Commons.Color.urgent
           wrapMode: Text.Wrap
         }
         ListView {
@@ -701,6 +725,7 @@ PanelKeyCatcher {
                 }
               }
               MouseArea {
+                objectName: "drag-"+line.entry.title
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
                 drag.target: ghost

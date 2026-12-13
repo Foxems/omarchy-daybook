@@ -216,11 +216,20 @@ function categoryColor(name, prefs, fallback) {
   return /^#[a-f0-9]{6}$/i.test(custom) ? custom : typeof colors[name] === "string" ? colors[name] : fallback
 }
 
-function rows(items, day, mode, query, filter) {
+function buildIndex(items) {
+  const days = {}, series = []
+  items.forEach((item,index) => {
+    if (item.repeat) series.push(index)
+    else (days[item.day] || (days[item.day] = [])).push(index)
+  })
+  return {days,series,items}
+}
+
+function rows(items, day, mode, query, filter, lookup) {
   const needle = query.trim().toLowerCase()
   const result = []
   const to = mode === "late" ? shift(day,-1) : mode === "next" ? "9999-12-31" : day
-  items.forEach((item, index) => {
+  function visit(item,index) {
     if (filter && item.category !== filter) return
     if (mode === "search") {
       if ((item.title+" "+(item.notes||"")).toLowerCase().includes(needle)) result.push({index,item})
@@ -231,7 +240,10 @@ function rows(items, day, mode, query, filter) {
     const from = mode === "late" ? item.day : day
     for (const occurrence of occurrences(item,from,to,mode === "next" ? 4 : 1))
       result.push({index,item:occurrence})
-  })
+  }
+  if (lookup && mode === "day") {
+    for (const index of (lookup.days[day] || []).concat(lookup.series)) visit(items[index],index)
+  } else items.forEach(visit)
   return result.sort((a, b) => {
     const x = a.item, y = b.item
     if (x.day !== y.day) return x.day < y.day ? -1 : 1

@@ -3,14 +3,17 @@ import QtTest
 import Quickshell
 import qs.Commons as Commons
 import "plugin" as Plugin
+import "plugin/Agenda.js" as Agenda
 
 ShellRoot {
+  id: host
+  readonly property bool narrow: !!Quickshell.env("NARROW")
   Plugin.Store { id: store; Component.onCompleted: start() }
   TestEvent { id: events }
   FloatingWindow {
     visible: true
-    implicitWidth: 894
-    implicitHeight: 530
+    implicitWidth: host.narrow ? 490 : 894
+    implicitHeight: host.narrow ? 850 : 530
     Rectangle {
       id: frame
       anchors.fill: parent
@@ -18,7 +21,7 @@ ShellRoot {
       Plugin.Planner {
         id: planner
         anchors.centerIn: parent
-        width: 854
+        width: host.narrow ? 450 : 854
         minute: Date.parse("2026-12-14T09:07:00")
         height: implicitHeight
         repository: store
@@ -38,6 +41,14 @@ ShellRoot {
     }
     return null
   }
+  function findItem(item,name) {
+    if (item.objectName === name) return item
+    for (const child of item.children) {
+      const found = findItem(child,name)
+      if (found) return found
+    }
+    return null
+  }
   function plain(item) {
     if (item.text === "<b>Plain</b>" && item.textFormat === Text.PlainText) return true
     return item.children.some(child => plain(child))
@@ -53,6 +64,14 @@ ShellRoot {
         const field = findField(planner)
         switch (phase++) {
         case 0:
+          if (host.narrow) {
+            Commons.Color.background = "#f5efe4"
+            Commons.Color.foreground = "#272324"
+            Commons.Color.popups.text = "#272324"
+            Commons.Color.popups.background = "#f5efe4"
+            Commons.Color.accent = "#8f3220"
+            Commons.Style.fontBaseSize = 13
+          }
           store.save(["09:30 Design review", "13:00 Lunch with Eva", "17:30 Climbing",
                       "Book train tickets", "Send meeting notes", "Pack for Prague"].map((title, i) => ({
             title: i < 3 ? title.slice(6) : title, time: i < 3 ? title.slice(0, 5) : "",
@@ -122,6 +141,55 @@ ShellRoot {
         case 13:
           check(!store.items[0].done,"undo")
           store.undo()
+          break
+        case 14:
+          planner.settingsOpen = planner.timeline = false
+          planner.edit(0)
+          planner.reset()
+          check(planner.composing && field.text.includes("Design review"),"restore draft")
+          frame.grabToImage(image => image.saveToFile(Quickshell.env("XDG_DATA_HOME") + "/edit.png"))
+          break
+        case 15:
+          planner.cancel()
+          break
+        case 16: {
+          const drag = findItem(planner,"drag-Lunch with Eva")
+          const day = findItem(planner,"day-2026-12-16")
+          const point = day.mapToItem(drag,day.width/2,day.height/2)
+          events.mousePress(drag,8,8,Qt.LeftButton,0,0)
+          events.mouseMove(drag,-10,8,1,Qt.LeftButton,0)
+          events.mouseMove(drag,-12,8,1,Qt.LeftButton,0)
+          events.mouseMove(drag,point.x,point.y,1,Qt.LeftButton,0)
+          events.mouseRelease(drag,point.x,point.y,Qt.LeftButton,0,0)
+          break
+        }
+        case 17:
+          check(store.items[1].day === "2026-12-16","drag to date: "+store.items[1].day)
+          store.undo()
+          break
+        case 18:
+          check(store.items[1].day === "2026-12-14","undo move")
+          if (!Quickshell.env("BENCH")) break
+          const many = Array.from({length:5000},(_,i) => ({
+            id:"e"+i, title:"Task "+i, day:Agenda.shift("2026-01-01",i%730),
+            time:"10:00", done:i%4===1, repeat:i%100===0 ? "week" : ""
+          }))
+          const start = Date.now()
+          store.items = many
+          console.log("BENCH replace 5000 rows + active bindings (ms)",Date.now()-start)
+          break
+        case 19:
+          if (Quickshell.env("BENCH")) {
+            const samples = []
+            for (let j=0;j<50;j++) {
+              const t = Date.now()
+              planner.step(1,0)
+              check(planner.entries.length>0,"day query")
+              samples.push(Date.now()-t)
+            }
+            samples.sort((a,b)=>a-b)
+            console.log("BENCH day step median / p95 (ms)",samples[25],samples[47])
+          }
           break
         default:
           console.log("Daybook passed")
