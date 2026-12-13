@@ -13,6 +13,8 @@ Column {
   readonly property real unit: (width-gutter)/7
   readonly property int hour: Style.space(42)
   readonly property int tagHeight: Style.space(20)
+  readonly property int bannerHeight: Style.space(34)
+  readonly property int headerHeight: Style.space(46)
   readonly property string firstDay: Agenda.shift(planner.selected,-((planner.date.getDay()-planner.weekStart+7)%7))
   readonly property var days: Array.from({length:7},(_,i)=>{
     const key = Agenda.shift(firstDay,i)
@@ -54,12 +56,12 @@ Column {
     id: heading
     Item {
       width: root.gutter
-      height: Style.space(42) + root.rows*root.tagHeight
+      height: root.headerHeight + root.rows*root.bannerHeight
       OpticalGlyph {
         visible: !!root.rows
         anchors.bottom: parent.bottom
         width: root.gutter
-        height: root.rows*root.tagHeight
+        height: root.rows*root.bannerHeight
         text: "󱨰"
         paintedSize: Style.space(14)
         color: root.planner.ink
@@ -74,12 +76,28 @@ Column {
         id: header
         required property var modelData
         width: root.unit
-        Caption {
+        readonly property bool selected: modelData.key === root.planner.selected
+        Rectangle {
           width: parent.width
-          height: Style.space(42)
-          color: header.modelData.key === root.planner.selected ? root.planner.accent : root.planner.ink
-          font.bold: header.modelData.key === root.planner.selected
-          text: new Date(header.modelData.key+"T12:00:00").toLocaleDateString(root.planner.locale,"ddd\nd")
+          height: root.headerHeight
+          color: header.selected ? Qt.alpha(root.planner.accent,0.13) : "transparent"
+          Column {
+            anchors.centerIn: parent
+            spacing: Style.space(2)
+            width: parent.width
+            Caption {
+              width: parent.width
+              opacity: 0.75
+              text: new Date(header.modelData.key+"T12:00:00").toLocaleDateString(root.planner.locale,"ddd")
+            }
+            Caption {
+              width: parent.width
+              font.pixelSize: Style.font.subtitle
+              font.bold: header.selected || header.modelData.key === root.planner.todayKey
+              color: font.bold ? root.planner.softAccent : root.planner.ink
+              text: new Date(header.modelData.key+"T12:00:00").toLocaleDateString(root.planner.locale,"d")
+            }
+          }
           Hit { dayKey: header.modelData.key }
         }
         Repeater {
@@ -92,15 +110,18 @@ Column {
             readonly property bool more: index === 1 && header.modelData.all.length > 2
             objectName: "allDay-"+modelData.id
             width: root.unit
-            height: root.tagHeight
+            height: root.bannerHeight
             Rectangle {
               anchors.fill: parent
-              anchors.margins: 1
+              anchors.margins: Style.space(1)
               color: Qt.alpha(banner.tint, dayHit.containsMouse ? 0.46 : 0.23)
-              Rectangle { width: Style.space(3); height: parent.height; color: banner.tint }
+              Rectangle { width: Style.space(2); height: parent.height; color: banner.tint }
               Caption {
                 anchors.fill: parent
-                anchors.leftMargin: Style.space(4)
+                anchors.leftMargin: Style.space(5)
+                anchors.rightMargin: Style.space(3)
+                wrapMode: Text.WordWrap
+                maximumLineCount: 2
                 font.bold: true
                 text: banner.more ? "+"+I18n.formatNumber(header.modelData.all.length-1) : banner.modelData.title
                 font.strikeout: !banner.more && banner.modelData.done
@@ -134,7 +155,7 @@ Column {
         height: 1
         y: root.hour*index
         color: root.planner.wash
-        Caption { width: root.gutter; opacity: 0.7; text: Agenda.timeAt(parent.index*60) }
+        Caption { y: Style.space(4); width: root.gutter; opacity: 0.65; text: Agenda.timeAt(parent.index*60) }
       }
     }
     Row {
@@ -147,8 +168,30 @@ Column {
           readonly property string key: modelData.key
           width: root.unit
           height: 24*root.hour+root.tagHeight
-          color: root.planner.selected === key ? Qt.alpha(root.planner.accent,0.07) : "transparent"
+          color: root.planner.selected === key ? Qt.alpha(root.planner.accent,0.045) : "transparent"
           Rectangle { width: 1; height: parent.height; color: root.planner.wash }
+          // Keep the banners pinned; share the day behind timed appointments.
+          Row {
+            anchors.fill: parent
+            Repeater {
+              model: column.modelData.all.slice(0,2)
+              delegate: Rectangle {
+                required property var modelData
+                readonly property color tint: Agenda.eventColor(modelData,root.planner.prefs,root.planner.accent)
+                objectName: "dayBand-"+modelData.id
+                width: column.width/Math.min(2,column.modelData.all.length)
+                height: root.hour*24
+                color: Qt.alpha(tint,0.15)
+                opacity: modelData.done ? 0.45 : 1
+                Rectangle {
+                  width: Style.space(2)
+                  height: parent.height
+                  color: parent.tint
+                  opacity: 0.72
+                }
+              }
+            }
+          }
           Hit { dayKey: column.key }
           Repeater {
             model: column.modelData.slots
@@ -158,21 +201,23 @@ Column {
               readonly property var event: modelData.item
               readonly property color tint: Agenda.eventColor(event,root.planner.prefs,root.planner.accent)
               readonly property real laneWidth: column.width/modelData.count
-              x: laneWidth*(I18n.rightToLeft ? modelData.count-1-modelData.lane : modelData.lane)
+              x: laneWidth*(I18n.rightToLeft ? modelData.count-1-modelData.lane : modelData.lane) + 1
               y: modelData.start*root.hour/60
               height: (modelData.end-modelData.start)*root.hour/60-1
-              width: Math.max(1,laneWidth-1)
-              color: Qt.alpha(tint, eventHit.containsMouse ? 0.45 : event.end ? 0.26 : 0.13)
+              width: Math.max(1,laneWidth-2)
+              color: Qt.tint(Commons.Color.background,Qt.alpha(tint, eventHit.containsMouse ? 0.42 : event.end ? 0.27 : 0.18))
               opacity: event.done ? 0.6 : 1
               clip: true
               Rectangle {
-                width: block.event.end ? Style.space(3) : parent.width
+                width: block.event.end ? Style.space(2) : parent.width
                 height: block.event.end ? parent.height : Style.space(2)
                 color: block.tint
               }
               Column {
                 anchors.centerIn: parent
-                width: Math.max(0,parent.width-Style.space(5))
+                anchors.horizontalCenterOffset: block.event.end ? Style.space(1) : 0
+                width: Math.max(0,parent.width-Style.space(8))
+                spacing: Style.space(2)
                 Caption { width: parent.width; text: block.event.time; visible: block.width >= Style.space(38) && block.height >= Style.space(34) }
                 Caption {
                   width: parent.width

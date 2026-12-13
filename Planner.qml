@@ -19,6 +19,7 @@ PanelKeyCatcher {
   readonly property var fonts: Style.font
   readonly property color ink: popupColors.text
   readonly property color accent: Commons.Color.accent
+  readonly property color softAccent: Qt.tint(accent, Qt.alpha(ink, 0.32))
   readonly property color wash: Qt.alpha(ink, 0.07)
   readonly property int gap: Style.space(12)
   readonly property bool stacked: width < Style.space(640)
@@ -60,6 +61,7 @@ PanelKeyCatcher {
   readonly property int completed: entries.filter(r => r.item.done).length
   readonly property var visibleEntries: mode === "day" && !expanded && prefs.collapse !== false && completed
     ? entries.filter(r => !r.item.done) : entries
+  readonly property int timeWidth: Style.space(visibleEntries.some(row => row.item.end) ? 86 : 55)
   readonly property var currentRow: keyboardList ? visibleEntries[list.currentIndex] : null
   readonly property var overdue: prefs.showLate !== false && summary.late ? Agenda.rows(repository.items,todayKey,"late","",filter) : []
   readonly property var lateRows: mode === "day" && selected === todayKey ? overdue : []
@@ -331,7 +333,9 @@ PanelKeyCatcher {
             id: cell
             objectName: day ? "day-"+day.key : ""
             readonly property bool chosen: !!day && day.key === root.selected
+            readonly property bool holiday: !!day && !!root.holidays[day.key]
             readonly property var bucket: day ? root.marks[day.key] || [] : []
+            readonly property bool compact: height < Style.space(36)
             width: calendar.width / 8
             height: calendar.height / 7
             Rectangle {
@@ -339,38 +343,39 @@ PanelKeyCatcher {
               anchors.margins: Style.space(2)
               radius: Style.cornerRadius
               color: cell.chosen ? root.accent : pointer.containsMouse ? root.wash :
-                cell.day && root.weeks[cell.rowNumber-1].days.some(v=>v.today) ? Qt.alpha(root.accent,0.045) : "transparent"
-              border.width: cell.day && (cell.day.today || root.destination === cell.day.key) ? 2 : 0
+                cell.day && cell.day.today ? Qt.alpha(root.accent,0.12) : "transparent"
+              border.width: cell.day && (cell.day.today || root.destination === cell.day.key) ? 1 : 0
               border.color: root.accent
             }
             Label {
               anchors.centerIn: parent
-              anchors.verticalCenterOffset: cell.day && cell.height < Style.space(36) && cell.bucket.length ? -Style.space(3) : 0
+              anchors.verticalCenterOffset: cell.day ? -Style.space(3) : 0
               font.pixelSize: cell.day ? root.fonts.subtitle : root.fonts.bodySmall
               font.bold: cell.chosen || !!cell.day && cell.day.today
               text: cell.day ? I18n.formatNumber(cell.day.day)
                 : cell.rowNumber ? root.prefs.numbers === false ? "" : I18n.formatNumber(root.weeks[cell.rowNumber - 1].week)
                 : cell.col ? root.locale.dayName((root.weekStart + cell.col - 1) % 7, Locale.ShortFormat) : "W"
               opacity: cell.day ? (cell.day.inMonth ? 1 : 0.4) : cell.col ? 0.8 : 0.55
-              color: cell.chosen ? Commons.Color.background : cell.day && cell.day.weekend && root.prefs.weekends !== false ? root.accent : root.ink
-            }
-            Label {
-              anchors.top: parent.top
-              anchors.right: parent.right
-              visible: !!cell.day && !!root.holidays[cell.day.key]
-              color: cell.chosen ? Commons.Color.background : root.accent
-              text: "󰫢"
+              color: cell.chosen ? Commons.Color.background : cell.day && cell.day.today ? root.accent :
+                cell.day && cell.day.weekend && root.prefs.weekends !== false ? root.softAccent : root.ink
             }
             Row {
               anchors.horizontalCenter: parent.horizontalCenter
               anchors.bottom: parent.bottom
-              anchors.bottomMargin: Style.space(cell.height < Style.space(36) ? 4 : 5)
+              anchors.bottomMargin: Style.space(cell.compact ? 3 : 7)
               spacing: Style.space(3)
+              Rectangle {
+                visible: cell.holiday
+                width: Style.space(cell.compact ? 3 : 5)
+                height: width
+                radius: width/2
+                color: cell.chosen ? Commons.Color.background : root.softAccent
+              }
               Repeater {
                 model: cell.bucket.slice(0,3)
                 delegate: Rectangle {
                   required property var modelData
-                  width: Style.space(cell.height < Style.space(36) ? 3 : 5)
+                  width: Style.space(cell.compact ? 3 : 5)
                   height: width
                   radius: width/2
                   opacity: modelData.done ? 0.4 : 1
@@ -401,20 +406,20 @@ PanelKeyCatcher {
         visible: !root.stacked || !root.draft
         Layout.fillWidth: true
         implicitHeight: Style.space(74)
-        color: root.wash
+        color: Qt.alpha(root.accent,0.065)
         radius: Style.cornerRadius
         readonly property string key: root.hovered || root.selected
         readonly property var agenda: root.marks[key] || []
         Column {
           anchors.centerIn: parent
-          width: parent.width - Style.space(18)
-          spacing: Style.space(3)
+          width: parent.width - Style.space(26)
+          spacing: Style.space(5)
           Label {
             width: parent.width
             text: new Date(preview.key+"T12:00:00").toLocaleDateString(root.locale,"ddd d MMM") +
               (root.holidays[preview.key] ? "   ·   " + root.holidays[preview.key] : preview.agenda.length ? "   ·   " + tr.t("preview") : "")
             font.bold: true
-            color: root.accent
+            color: root.softAccent
           }
           Label {
             width: parent.width
@@ -424,17 +429,35 @@ PanelKeyCatcher {
           }
           Repeater {
             model: preview.agenda.slice(0,2)
-            delegate: Label {
+            delegate: RowLayout {
+              id: previewRow
               required property var modelData
               width: parent.width
-              text: (modelData.time || "•") + "   " + modelData.title
-              font.strikeout: modelData.done
+              spacing: Style.space(9)
+              Rectangle {
+                implicitWidth: Style.space(5)
+                implicitHeight: implicitWidth
+                radius: width/2
+                color: Agenda.eventColor(previewRow.modelData,root.prefs,root.accent)
+              }
+              Label {
+                text: previewRow.modelData.time || tr.t("allDay")
+                font.pixelSize: root.fonts.bodySmall
+                opacity: 0.75
+              }
+              Label {
+                Layout.fillWidth: true
+                text: previewRow.modelData.title
+                font.strikeout: previewRow.modelData.done
+              }
             }
           }
         }
       }
       RowLayout {
         visible: root.prefs.yearMeter !== false && (!root.stacked || !root.draft)
+        spacing: Style.space(10)
+        Layout.topMargin: Style.space(4)
         Label {
           text: tr.t("year").arg(root.date.toLocaleDateString(root.locale, "yyyy"))
           opacity: 0.7
@@ -442,7 +465,7 @@ PanelKeyCatcher {
         }
         Rectangle {
           Layout.fillWidth: true
-          implicitHeight: Style.space(4)
+          implicitHeight: Style.space(2)
           color: root.wash
           Rectangle {
             height: parent.height
@@ -486,7 +509,7 @@ PanelKeyCatcher {
         visible: !editor.active
         anchors.fill: parent
         anchors.margins: root.gap
-        spacing: Style.space(6)
+        spacing: Style.space(root.prefs.compact ? 6 : 9)
         RowLayout {
           spacing: 0
           Repeater {
@@ -649,7 +672,7 @@ PanelKeyCatcher {
             readonly property var entry: modelData.item
             width: list.width
             height: Style.space(root.mode === "day" ? root.prefs.compact ? 32 : 42 : 50)
-            spacing: Style.space(3)
+            spacing: Style.space(6)
             Chip {
               icon: line.entry.external ? "󰏌" : line.entry.done ? "󰗡" : "󰝦"
               description: tr.t(line.entry.external ? "readOnly" : line.entry.done ? "reopen" : "complete")
@@ -665,6 +688,7 @@ PanelKeyCatcher {
             Item {
               Layout.fillWidth: true
               Layout.fillHeight: true
+              Layout.leftMargin: Style.space(4)
               Column {
                 width: parent.width
                 anchors.verticalCenter: parent.verticalCenter
@@ -676,11 +700,12 @@ PanelKeyCatcher {
                 }
                 RowLayout {
                   width: parent.width
+                  spacing: Style.space(10)
                   Label {
-                    Layout.preferredWidth: Style.space(89)
+                    Layout.preferredWidth: root.timeWidth
                     font.pixelSize: root.fonts.bodySmall
-                    color: line.entry.time ? root.accent : root.ink
-                    opacity: line.entry.time ? 1 : 0.7
+                    color: line.entry.time ? root.softAccent : root.ink
+                    opacity: line.entry.time ? 1 : 0.8
                     text: line.entry.time ? line.entry.time + (line.entry.end ? "–"+line.entry.end : "") : tr.t("allDay")
                   }
                   Label {

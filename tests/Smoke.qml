@@ -213,8 +213,10 @@ ShellRoot {
             store.items[5].color === "#69c893","literal all-day title, date and color")
           planner.timeline = true
           break
-        case 22:
+        case 22: {
           check(findItem(planner,"allDay-"+store.items[5].id),"pinned all-day banner")
+          const band = findItem(planner,"dayBand-"+store.items[5].id)
+          check(band && band.y === 0 && band.height === 24*Commons.Style.space(42),"all-day coverage")
           planner.edit(5)
           click("kind-range")
           findItem(planner,"startTime").text = "930"
@@ -224,6 +226,7 @@ ShellRoot {
           click("duration-45")
           click("eventAlert")
           break
+        }
         case 23:
           events.keyClick(Qt.Key_Down,0,0)
           events.keyClick(Qt.Key_Return,0,0)
