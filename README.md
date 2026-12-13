@@ -18,7 +18,7 @@
 
 ## Install
 
-Daybook **0.4.0** targets Omarchy **4.6.1** with the stock clock on the bar and Python 3 installed. A private checkout requires Git access to this repository.
+Daybook **0.4.0** targets Omarchy **4.6.1** with the stock clock on the bar and Python 3 installed. Calendar subscriptions and ICS exchange are optional; see [calendar setup](CALENDARS.md).
 
 ```sh
 omarchy plugin install https://github.com/Foxems/omarchy-daybook.git --enable
@@ -58,7 +58,7 @@ Dates and times are local. Relative dates use **today**, not the currently brows
 
 ## Controls
 
-- **Reschedule:** drag a title onto a date or edit the date prefix. Click `↶` to undo the last local change. Undo is in memory, not a permanent history.
+- **Reschedule:** drag a title onto a date or edit the date prefix. Click Undo beside the category filter to reverse the last local change. Undo is in memory, not a permanent history.
 - **Edit:** click a title to pin, duplicate, add notes or open an HTTPS link. Enter saves, Esc cancels. Closing the panel preserves a draft on that monitor until a shell reload.
 - **Repeat:** click the repeat chip to cycle rules. Edits affect just one occurrence unless you select **From here**. End a series from there, or skip one occurrence with `×` and **Delete?**. Completing a single date leaves the series intact.
 - **Browse:** hover a date for a preview. Click the month heading to jump by month or year, **Week** to see the timeline, or **W** to toggle the week start. The dots preview up to three items. The timeline is a preview; the daily list shows all entries, including overlaps.
