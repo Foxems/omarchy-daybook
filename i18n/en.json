@@ -1,4 +1,12 @@
 {
+  "settings": "Settings",
+  "prevPeriod": "Previous period",
+  "nextPeriod": "Next period",
+  "filter": "Filter by category",
+  "undo": "Undo",
+  "close": "Close",
+  "add": "Add entry",
+  "hoverHint": "Hover over a date to preview its agenda.",
   "tooltip": "Daybook · Right-click to change clock format",
   "today": "Today",
   "year": "Year %1",

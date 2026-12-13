@@ -54,6 +54,6 @@ with tempfile.TemporaryDirectory() as directory:
             shutil.copy(work / "edit.png",repo / "assets/narrow.png")
     elif os.environ.get("PREVIEW"):
         shutil.copy(work / "preview.png", repo)
-        for name in ("week.png", "settings.png","edit.png"):
+        for name in ("week.png", "settings.png", "edit.png", "empty.png"):
             shutil.copy(work / name, repo / "assets")
     print("Daybook passed")

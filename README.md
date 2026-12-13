@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="preview.png"><img src="preview.png" width="100%" alt="Daybook showing Monday the 14th with three appointments, a task and a completed item"></a><br>
-  <sub>Month view and daily agenda · Offscreen render with sample entries</sub>
+  <sub>Month view and daily agenda · Offscreen render with sample entries · <a href="assets/empty.png">Empty day</a></sub>
 </p>
 
 ## Install
@@ -62,7 +62,7 @@ Dates and times are local. Relative dates use **today**, not the currently brows
 - **Edit:** click a title to pin, duplicate, add notes or open an HTTPS link. Enter saves, Esc cancels. Closing the panel preserves a draft on that monitor until a shell reload.
 - **Repeat:** click the repeat chip to cycle rules. Edits affect just one occurrence unless you select **From here**. End a series from there, or skip one occurrence with `×` and **Delete?**. Completing a single date leaves the series intact.
 - **Browse:** hover a date for a preview. Click the month heading to jump by month or year, **Week** to see the timeline, or **W** to toggle the week start. The dots preview up to three items. The timeline is a preview; the daily list shows all entries, including overlaps.
-- **Organize:** `#` cycles active categories. Try `#work`, `#personal`, `#health`, `#finance`, `#important`, `#projects` or make your own. Enter `music #75aaff` in Settings to give `#music` a color.
+- **Organize:** the filter icon beside Undo cycles active categories. Try `#work`, `#personal`, `#health`, `#finance`, `#important`, `#projects` or make your own. Enter `music #75aaff` in Settings to give `#music` a color.
 - **Personalize:** open the gear and scroll. Choose a default view, density, week numbers, weekend highlights, year progress and completion behavior. Optional holiday markers cover current Czech and US national dates, not regional or substitute days.
 
 | Key outside the editor | Action |

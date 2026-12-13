@@ -54,7 +54,7 @@ ShellRoot {
     return item.children.some(child => plain(child))
   }
   Timer {
-    property int phase: 0
+    property int phase: -1
     interval: 130
     repeat: true
     running: true
@@ -63,6 +63,9 @@ ShellRoot {
         if (!store.ready || store.pending) return
         const field = findField(planner)
         switch (phase++) {
+        case -1:
+          frame.grabToImage(image => image.saveToFile(Quickshell.env("XDG_DATA_HOME") + "/empty.png"))
+          break
         case 0:
           if (host.narrow) {
             Commons.Color.background = "#f5efe4"

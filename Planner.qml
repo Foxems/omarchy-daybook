@@ -229,18 +229,35 @@ PanelKeyCatcher {
   component Chip: Rectangle {
     id: chip
     property alias label: caption.text
+    property string icon: ""
+    property string description: label
     property bool chosen: false
+    Accessible.role: Accessible.Button
+    Accessible.name: description
+    Accessible.onPressAction: if (enabled) clicked()
     signal clicked()
     implicitHeight: Style.space(30)
-    implicitWidth: caption.implicitWidth + Style.space(18)
+    implicitWidth: icon ? implicitHeight : caption.implicitWidth + Style.space(18)
     radius: Style.cornerRadius
     color: chosen ? Qt.alpha(root.accent, 0.18) : hover.containsMouse ? root.wash : "transparent"
     opacity: enabled ? 1 : 0.45
     Label {
       id: caption
+      visible: !chip.icon
       anchors.centerIn: parent
       color: chip.chosen || hover.containsMouse ? root.accent : root.ink
       font.bold: chip.chosen
+    }
+    Loader {
+      anchors.fill: parent
+      active: !!chip.icon
+      sourceComponent: OpticalGlyph {
+        text: chip.icon
+        fontSize: Style.font.iconLarge
+        paintedSize: Style.space(chip.icon === "󰅖" ? 11 : 15)
+        opacity: chip.icon === "󰅖" && !hover.containsMouse ? 0.65 : 1
+        color: caption.color
+      }
     }
     MouseArea {
       id: hover
@@ -258,15 +275,23 @@ PanelKeyCatcher {
     rowSpacing: root.gap
     ColumnLayout {
       visible: !root.settingsOpen
+      Layout.topMargin: root.stacked ? 0 : root.gap
+      Layout.bottomMargin: root.stacked ? 0 : root.gap
       Layout.fillHeight: true
       Layout.fillWidth: true
       Layout.preferredWidth: Style.space(382)
       Layout.preferredHeight: Style.space(350)
       spacing: Style.space(5)
       RowLayout {
-        Chip { label: "⚙"; onClicked: { root.settingsOpen = true; settings.forceActiveFocus() } }
+        spacing: Style.space(3)
+        Chip {
+          icon: "󰢻"
+          description: tr.t("settings")
+          onClicked: { root.settingsOpen = true; settings.forceActiveFocus() }
+        }
         Label {
           Layout.fillWidth: true
+          Layout.preferredHeight: Style.space(30)
           font.bold: true
           font.pixelSize: Style.font.heading
           text: root.locale.standaloneMonthName(root.date.getMonth(), Locale.LongFormat)
@@ -278,9 +303,9 @@ PanelKeyCatcher {
           }
         }
         Chip { label: tr.t(root.timeline ? "month" : "week"); chosen: root.timeline; onClicked: { root.timeline = !root.timeline; root.picking = false } }
-        Chip { label: I18n.rightToLeft ? ">" : "<"; onClicked: root.timeline ? root.step(-7,0) : root.step(0, -1) }
+        Chip { icon: I18n.rightToLeft ? "󰅂" : "󰅁"; description: tr.t("prevPeriod"); onClicked: root.timeline ? root.step(-7,0) : root.step(0, -1) }
         Chip { label: tr.t("today"); chosen: root.selected === root.todayKey; onClicked: root.selectDay(root.todayKey) }
-        Chip { label: I18n.rightToLeft ? "<" : ">"; onClicked: root.timeline ? root.step(7,0) : root.step(0, 1) }
+        Chip { icon: I18n.rightToLeft ? "󰅁" : "󰅂"; description: tr.t("nextPeriod"); onClicked: root.timeline ? root.step(7,0) : root.step(0, 1) }
       }
       GridLayout {
         visible: root.picking
@@ -395,6 +420,7 @@ PanelKeyCatcher {
         }
       }
       Rectangle {
+        id: preview
         Layout.fillWidth: true
         implicitHeight: Style.space(74)
         color: root.wash
@@ -402,18 +428,24 @@ PanelKeyCatcher {
         readonly property string key: root.hovered || root.selected
         readonly property var agenda: root.marks[key] || []
         Column {
-          anchors.fill: parent
-          anchors.margins: Style.space(9)
+          anchors.centerIn: parent
+          width: parent.width - Style.space(18)
           spacing: Style.space(3)
           Label {
             width: parent.width
-            text: new Date(parent.parent.key+"T12:00:00").toLocaleDateString(root.locale,"ddd d MMM") +
-              "   ·   " + (root.holidays[parent.parent.key] || (parent.parent.agenda.length ? tr.t("preview") : tr.t("empty")))
+            text: new Date(preview.key+"T12:00:00").toLocaleDateString(root.locale,"ddd d MMM") +
+              (root.holidays[preview.key] ? "   ·   " + root.holidays[preview.key] : preview.agenda.length ? "   ·   " + tr.t("preview") : "")
             font.bold: true
             color: root.accent
           }
+          Label {
+            width: parent.width
+            visible: !preview.agenda.length
+            opacity: 0.7
+            text: tr.t(preview.key === root.selected ? "hoverHint" : "empty")
+          }
           Repeater {
-            model: parent.parent.agenda.slice(0,2)
+            model: preview.agenda.slice(0,2)
             delegate: Label {
               required property var modelData
               width: parent.width
@@ -446,6 +478,8 @@ PanelKeyCatcher {
     Preferences {
       id: settings
       visible: root.settingsOpen
+      Layout.topMargin: root.stacked ? 0 : root.gap
+      Layout.bottomMargin: root.stacked ? 0 : root.gap
       Layout.fillHeight: true
       Layout.fillWidth: true
       Layout.preferredWidth: Style.space(382)
@@ -478,14 +512,15 @@ PanelKeyCatcher {
             }
           }
           Item { Layout.fillWidth: true }
-          Chip { label: root.filter ? "#" + root.filter.slice(0,8) : "#"; chosen: !!root.filter; onClicked: root.cycleFilter() }
-          Chip { label: "↶"; enabled: !!root.repository.previous && !root.composing; onClicked: root.repository.undo() }
+          Chip { icon: root.filter ? "" : "󰈶"; label: root.filter ? "#" + root.filter.slice(0,8) : ""; description: tr.t("filter"); chosen: !!root.filter; onClicked: root.cycleFilter() }
+          Chip { icon: "󰕌"; description: tr.t("undo"); enabled: !!root.repository.previous && !root.composing; onClicked: root.repository.undo() }
         }
         RowLayout {
           Layout.fillWidth: true
           Label {
             Layout.fillWidth: true
-            Layout.leftMargin: Style.space(6)
+            Layout.leftMargin: Style.space(9)
+            Layout.preferredHeight: Style.space(30)
             font.bold: true
             font.pixelSize: Style.font.heading
             text: root.mode === "search" ? tr.t("all") : root.mode === "late" ? tr.t("before")
@@ -499,7 +534,7 @@ PanelKeyCatcher {
         }
         Rectangle {
           Layout.fillWidth: true
-          visible: root.mode === "day"
+          visible: root.mode === "day" && root.entries.length > 0
           height: Style.space(3)
           color: root.wash
           Rectangle {
@@ -511,6 +546,7 @@ PanelKeyCatcher {
         Label {
           visible: root.mode === "day" && root.selected === root.todayKey && !!root.upcoming && !root.composing
           Layout.fillWidth: true
+          Layout.leftMargin: Style.space(9)
           color: root.accent
           text: root.upcoming ? tr.t("upNext").arg(I18n.formatNumber(Math.round((root.upcoming.at-root.minute)/60000))).arg(root.upcoming.event.title) : ""
         }
@@ -561,7 +597,9 @@ PanelKeyCatcher {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             chosen: root.composing
-            label: root.mode === "search" ? "×" : root.editing >= 0 ? tr.t("save") : "+"
+            icon: root.mode === "search" ? "󰅖" : root.editing >= 0 ? "" : "󰐕"
+            label: root.editing >= 0 ? tr.t("save") : ""
+            description: tr.t(root.mode === "search" ? "close" : root.editing >= 0 ? "save" : "add")
             onClicked: {
               if (root.mode === "search") root.switchMode("day")
               else if (input.text) root.commit()
@@ -607,7 +645,7 @@ PanelKeyCatcher {
               label: tr.t("copy")
               onClicked: { root.source = null; root.editing = -1; root.repeatRule = ""; input.forceActiveFocus() }
             }
-            Chip { label: "×"; onClicked: root.cancel() }
+            Chip { icon: "󰅖"; description: tr.t("close"); onClicked: root.cancel() }
           }
           RowLayout {
             Layout.fillWidth: true
@@ -674,11 +712,24 @@ PanelKeyCatcher {
           highlight: Rectangle { color: root.keyboardList ? root.wash : "transparent" }
           highlightMoveDuration: 0
           boundsBehavior: Flickable.StopAtBounds
-          Label {
+          Column {
             anchors.centerIn: parent
             visible: !list.count && root.repository.ready
-            opacity: 0.65
-            text: tr.t(root.mode === "search" ? "missing" : root.completed ? "finished" : "empty")
+            spacing: Style.space(10)
+            OpticalGlyph {
+              anchors.horizontalCenter: parent.horizontalCenter
+              width: Style.space(30)
+              height: width
+              paintedSize: Style.space(25)
+              fontSize: Style.font.display
+              text: root.mode === "search" ? "󰍉" : root.completed ? "󰱄" : "󰭦"
+              color: root.ink
+              opacity: 0.45
+            }
+            Label {
+              opacity: 0.75
+              text: tr.t(root.mode === "search" ? "missing" : root.completed ? "finished" : "empty")
+            }
           }
           delegate: RowLayout {
             id: line
@@ -688,7 +739,8 @@ PanelKeyCatcher {
             height: Style.space(root.mode === "day" ? root.prefs.compact ? 32 : 42 : 50)
             spacing: Style.space(3)
             Chip {
-              label: line.entry.external ? "↗" : line.entry.done ? "✓" : "○"
+              icon: line.entry.external ? "󰏌" : line.entry.done ? "󰗡" : "󰝦"
+              description: line.entry.title
               enabled: !line.entry.external
               chosen: line.entry.done
               onClicked: root.modify(line.modelData.index, false,line.entry)
@@ -746,7 +798,9 @@ PanelKeyCatcher {
             Chip {
               visible: !line.entry.external
               chosen: root.deleting === line.entry.id + ":" + line.entry.day
-              label: chosen ? tr.t("delete") : "×"
+              icon: chosen ? "" : "󰅖"
+              label: chosen ? tr.t("delete") : ""
+              description: tr.t("delete")
               onClicked: root.modify(line.modelData.index, true,line.entry)
             }
           }
@@ -760,6 +814,7 @@ PanelKeyCatcher {
         }
         Label {
           Layout.fillWidth: true
+          horizontalAlignment: Text.AlignHCenter
           font.pixelSize: Style.font.bodySmall
           opacity: 0.7
           text: tr.t(root.composing ? "keysEdit" : "keys")

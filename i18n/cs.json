@@ -1,4 +1,12 @@
 {
+  "settings": "Nastavení",
+  "prevPeriod": "Předchozí období",
+  "nextPeriod": "Další období",
+  "filter": "Filtrovat podle kategorie",
+  "undo": "Zpět",
+  "close": "Zavřít",
+  "add": "Přidat záznam",
+  "hoverHint": "Pro náhled najeďte myší na datum.",
   "tooltip": "Daybook · Pravým tlačítkem změníte formát hodin",
   "today": "Dnes",
   "year": "Rok %1",
