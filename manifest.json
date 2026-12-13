@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "foxems.daybook",
+  "name": "Daybook",
+  "version": "0.1.0",
+  "author": "Foxems",
+  "license": "MIT",
+  "description": "A clock with a month planner, timed entries and a searchable local agenda.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Daybook",
+    "description": "Calendar and daily agenda",
+    "category": "Time",
+    "allowMultiple": false,
+    "defaultSection": "center"
+  },
+  "omarchy": { "clonedFrom": "omarchy.clock" }
+}

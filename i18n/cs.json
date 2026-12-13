@@ -1,0 +1,21 @@
+{
+  "tooltip": "Daybook · Pravým tlačítkem změníte formát hodin",
+  "today": "Dnes",
+  "year": "Rok %1",
+  "day": "Den",
+  "next": "Od data",
+  "late": "Po termínu",
+  "before": "Před dneškem",
+  "search": "Hledat",
+  "all": "Všechna data",
+  "save": "Uložit",
+  "find": "Prohledat všechny záznamy",
+  "hint": "Přidat úkol nebo 14:30 Káva",
+  "empty": "Nic v plánu",
+  "missing": "Nic nenalezeno",
+  "delete": "Smazat?",
+  "failure": "Nelze číst nebo uložit data. Zkontrolujte soubor a znovu načtěte plugin.",
+  "invalid": "Zkontrolujte datum, čas, název (1–180 znaků) a limit 5 000 záznamů.",
+  "keys": "N  Nový    /  Hledat    T  Dnes    [ ]  Měsíc",
+  "keysEdit": "Enter  Uložit    Esc  Zrušit    RRRR-MM-DD  Přesun"
+}

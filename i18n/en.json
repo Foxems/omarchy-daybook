@@ -1,0 +1,21 @@
+{
+  "tooltip": "Daybook · Right-click to change clock format",
+  "today": "Today",
+  "year": "Year %1",
+  "late": "Overdue",
+  "before": "Before today",
+  "day": "Day",
+  "next": "From here",
+  "search": "Search",
+  "all": "All dates",
+  "save": "Save",
+  "find": "Search all entries",
+  "hint": "Add a task or 14:30 Coffee",
+  "empty": "Nothing planned",
+  "missing": "No matching entries",
+  "delete": "Delete?",
+  "failure": "Cannot read or save Daybook. Check the data file and reload.",
+  "invalid": "Check the date, time and title (1–180 characters), or the 5,000 entry limit.",
+  "keys": "N  New    /  Search    T  Today    [ ]  Month",
+  "keysEdit": "Enter  Save    Esc  Cancel    YYYY-MM-DD  Move"
+}
