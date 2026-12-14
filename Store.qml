@@ -60,7 +60,8 @@ Item {
     return true
   }
   function save(next, options) {
-    if (!ready || pending || next.length > 5000) return false
+    if (!ready || pending) return false
+    if (next.length > 5000) { status = "invalid"; return false }
     const text = JSON.stringify({version: 2, items: next.map(v => v.id ? v : Object.assign({id: Agenda.uid()},v)), prefs: options || prefs}) + "\n"
     try { Agenda.read(text) } catch (error) { status = "invalid"; return false }
     return run({op:"save", expected: Qt.md5(raw), text})

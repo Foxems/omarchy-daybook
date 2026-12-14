@@ -389,14 +389,32 @@ FocusScope {
             options: ["","day","weekday","week","month","year"].map((v,i)=>({value:v,label:tr.t(["once","daily","weekday","weekly","monthly","yearly"][i])}))
             onPicked: choice => form.rule = choice
           }
-          OpticalGlyph { text: "󰂜"; color: form.planner.ink; implicitWidth: Style.space(20); implicitHeight: width; paintedSize: Style.space(15) }
+          Action {
+            objectName: "reminderBell"
+            icon: "󰂜"
+            description: tr.t("alarm")
+            chosen: form.kind !== "allDay" && form.alert >= 0
+            onClicked: reminder.toggle()
+          }
           Choice {
+            id: reminder
             objectName: "eventAlert"
             label: tr.t("alarm")
-            enabled: form.kind !== "allDay"
-            selected: enabled ? String(form.alert) : "-1"
-            options: [...new Set([-1,0,5,10,15,30,60,form.alert])].map(v=>({value:String(v),label:v < 0 ? tr.t("noAlert") : v === 0 ? tr.t("atStart") : tr.t("beforeTime").arg(I18n.formatNumber(v))}))
-            onPicked: choice => form.alert = Number(choice)
+            selected: form.kind === "allDay" ? "-1" : String(form.alert)
+            options: [...new Set([-1,0,5,10,15,30,60,1440,4320,form.alert])].map(v=>({
+              value:String(v), label:v < 0 ? tr.t("noAlert") : v === 0 ? tr.t("atStart")
+                : v === 1440 ? tr.t("oneDayBefore") : v === 4320 ? tr.t("threeDaysBefore")
+                : tr.t("beforeTime").arg(I18n.formatNumber(v))
+            }))
+            onPicked: choice => {
+              form.alert = Number(choice)
+              if (form.kind === "allDay" && form.alert >= 0) {
+                form.setKind("at")
+                startField.text = ""
+                form.errorKey = "reminderTime"
+                Qt.callLater(() => startField.input.forceActiveFocus())
+              }
+            }
           }
         }
         RowLayout {

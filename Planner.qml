@@ -67,7 +67,11 @@ PanelKeyCatcher {
   readonly property var lateRows: mode === "day" && selected === todayKey ? overdue : []
   Connections {
     target: root.repository
-    function onItemsChanged() { root.deleting = "" }
+    function onItemsChanged() {
+      root.deleting = ""
+      root.dragging = null
+      root.destination = ""
+    }
     function onCommitted() {
       if (!root.afterSave) return
       const day = root.afterSave

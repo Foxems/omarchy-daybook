@@ -9,7 +9,11 @@ script = Path(__file__).resolve().parents[1] / "daybook.py"
 
 
 def run(op, old="", text=""):
-    request = dict(op=op, expected=hashlib.md5(old.encode()).hexdigest(), text=text)
+    request = {
+        "op": op,
+        "expected": hashlib.md5(old.encode()).hexdigest(),
+        "text": text,
+    }
     return subprocess.check_output(
         ["python3", "-B", script],
         input=json.dumps(request),
@@ -25,7 +29,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert run("backup") == "backed"
     old = original
     for n in range(6):
-        new = json.dumps(dict(version=2, items=[], prefs={"n": n}))
+        new = json.dumps({"version": 2, "items": [], "prefs": {"n": n}})
         assert run("save", old, new) == "saved"
         assert run("previous") == old
         old = new

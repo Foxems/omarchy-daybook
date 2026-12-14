@@ -55,6 +55,11 @@ def write(request):
     return "saved"
 
 
+def schedule(item):
+    # The occurrence key alone cannot tell whether its series has moved.
+    return [item.get(k) for k in ("day", "repeat", "interval", "until")]
+
+
 def notify(request):
     history = json.loads(load(alerts)) if alerts.exists() else {}
     now = int(time.time() * 1000)
@@ -103,25 +108,27 @@ def notify(request):
             history = {
                 k: v for k, v in history.items() if v["sent"] >= now - 10 * 86400000
             }
-            history[key] = {"sent": now, "token": token}
+            history[key] = {"sent": now, "token": token, "schedule": schedule(item)}
             atomic(alerts, json.dumps(history).encode())
     else:
         for key, record in history.items():
             if record.get("token") != request["token"]:
                 continue
-            ident, day, clock, _lead = key.split("/")
+            ident, day, clock, lead = key.split("/")
             item = records.get(ident)
             if (
                 not item
                 or item["done"]
                 or day in item.get("skip", [])
                 or item["time"] != clock
+                or str(item.get("remind")) != lead
+                or record.get("schedule") != schedule(item)
             ):
                 return "stale"
             record.pop("token")
             if request["action"] == "done":
                 if item.get("repeat"):
-                    if len(records) >= 5000:
+                    if len(records) >= 5000 or len(item.get("skip", [])) >= 5000:
                         return "full"
                     item.setdefault("skip", []).append(day)
                     copy = {

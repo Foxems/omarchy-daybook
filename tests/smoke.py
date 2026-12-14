@@ -18,8 +18,12 @@ with tempfile.TemporaryDirectory() as directory:
         for path in repo.glob(ext):
             shutil.copy(path, work / "plugin")
     shutil.copy(repo / "tests/Smoke.qml", work / "shell.qml")
+    sender = work / "omarchy-notification-send"
+    sender.write_text('#!/bin/sh\nprintf "%s\\n" "$@" >> "$XDG_DATA_HOME/notices"\n')
+    sender.chmod(0o700)
     env = dict(
         os.environ,
+        PATH=directory + os.pathsep + os.environ["PATH"],
         XDG_DATA_HOME=directory,
         XDG_CONFIG_HOME=directory,
         UV_CACHE_DIR=os.environ.get("UV_CACHE_DIR", str(Path.home() / ".cache/uv")),
@@ -53,6 +57,8 @@ with tempfile.TemporaryDirectory() as directory:
         raise SystemExit(result.stdout)
     items = json.loads((work / "omarchy-daybook.json").read_text())["items"]
     assert len(items) == 5 and items[-1]["done"] and items[0]["done"]
+    notices = (work / "notices").read_text().splitlines()
+    assert notices.count("--app-name") == 1 and notices.count("--action") == 2
     if env.get("EXCHANGE"):
         assert (work / "daybook/daybook.ics").read_text().count("BEGIN:VEVENT") == 5
     if os.environ.get("BENCH"):

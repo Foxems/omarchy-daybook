@@ -9,6 +9,12 @@ ShellRoot {
   id: host
   readonly property bool narrow: !!Quickshell.env("NARROW")
   Plugin.Store { id: store; Component.onCompleted: start() }
+  Plugin.Alerts {
+    id: alerts
+    repository: store
+    today: "2026-12-12"
+    minute: new Date(2026,11,12,9,29).getTime()
+  }
   TestEvent { id: events }
   FloatingWindow {
     visible: true
@@ -192,6 +198,16 @@ ShellRoot {
           break
         case 18:
           check(store.items[1].day === "2026-12-14","undo move")
+          planner.dragging = store.items[1]
+          planner.destination = "2026-12-16"
+          const newer = store.items.slice()
+          newer[1] = Object.assign({},newer[1],{title:"Updated elsewhere"})
+          store.items = newer
+          planner.finishDrag()
+          check(!store.pending && store.items[1].title === "Updated elsewhere","stale drag cancelled")
+          store.items = JSON.parse(store.raw).items
+          check(!store.save(Array(5001)) && store.status === "invalid","capacity error reported")
+          store.status = ""
           planner.forceActiveFocus()
           events.keyClick(Qt.Key_N,0,0)
           break
@@ -252,11 +268,35 @@ ShellRoot {
           break
         case 26:
           check(!store.items[5].time && !store.items[5].end && store.items[5].remind === undefined,"clear time")
+          planner.edit(5)
+          click("reminderBell")
+          break
+        case 27:
+          check(findItem(planner,"eventAlert").popupOpen,"all-day bell opens")
+          for (let i=0;i<8;i++) events.keyClick(Qt.Key_Down,0,0)
+          events.keyClick(Qt.Key_Return,0,0)
+          break
+        case 28: {
+          const start = findItem(planner,"startTime")
+          check(start.visible && start.activeFocus && !start.text,"prompt for reminder time")
+          click("saveEvent")
+          check(!store.pending && planner.composing,"no silent default time")
+          start.text = "09:30"
+          click("saveEvent")
+          break
+        }
+        case 29:
+          check(store.items[5].remind === 4320 && store.items[5].time === "09:30","72-hour reminder saved")
+          check(alerts.alarms.length === 1 && alerts.alarms[0].at === alerts.minute+60000,"local alarm time")
+          alerts.minute += 60000
+          break
+        case 30:
+          if (alerts.alarms.length) { phase--; break }
           planner.modify(5,true)
           planner.modify(5,true)
           planner.timeline = false
           break
-        case 27:
+        case 31:
           if (!Quickshell.env("BENCH")) break
           const many = Array.from({length:5000},(_,i) => ({
             id:"e"+i, title:"Task "+i, day:Agenda.shift("2026-01-01",i%730),
@@ -266,7 +306,7 @@ ShellRoot {
           store.items = many
           console.log("BENCH replace 5000 rows + active bindings (ms)",Date.now()-start)
           break
-        case 28:
+        case 32:
           if (Quickshell.env("BENCH")) {
             const samples = []
             for (let j=0;j<50;j++) {

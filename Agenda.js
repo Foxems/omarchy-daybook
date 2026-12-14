@@ -151,18 +151,23 @@ function parse(line, day, done, today) {
     extra.end = ("0" + prefix[2]).slice(-5)
     if (!validTime(extra.end) || extra.end <= time) return null
   }
-  title = title.replace(/(?:^|\s)(?:#([\w\u00c0-\u024f-]{1,24})|!(high|normal|low)|~(\d{1,5})m|until (\d{4}-\d\d-\d\d))(?=\s|$)/gi,
+  let reminderCount = 0
+  title = title.replace(/(?:^|\s)(?:#([\w\u00c0-\u024f-]{1,24})|!(high|normal|low)|~(\d+)m|until (\d{4}-\d\d-\d\d))(?=\s|$)/gi,
     (token, category, priority, reminder, until) => {
       if (category) extra.category = category.toLowerCase()
       if (priority) extra.priority = priority.toLowerCase()
-      if (reminder) extra.remind = Number(reminder)
+      if (reminder) {
+        reminderCount++
+        extra.remind = Number(reminder)
+      }
+      if (until && !extra.repeat) return token
       if (until) extra.until = until
       return ""
     }).trim()
   if (extra.repeat === "weekday") {
     while (validDate(day) && [0,6].includes(new Date(day+"T12:00:00Z").getUTCDay())) day = shift(day,1)
   }
-  if (extra.remind !== undefined && !time) return null
+  if (reminderCount > 1 || (reminderCount && !time)) return null
   if (!validDate(day) || (time && !validTime(time)) || !title || title.length > 180 || /[\r\n]/.test(title)
       || extra.remind > 10080 || (extra.until && (!validDate(extra.until) || extra.until < day))) return null
   return Object.assign({ day, time, title, done }, extra)
@@ -280,7 +285,10 @@ function rows(items, day, mode, query, filter, lookup) {
   function visit(item,index) {
     if (filter && item.category !== filter) return
     if (mode === "search") {
-      if ([item.title,item.notes,item.location].join(" ").toLowerCase().includes(needle)) result.push({index,item})
+      if (![item.title,item.notes,item.location].join(" ").toLowerCase().includes(needle)) return
+      // The original date may already be detached, completed or deleted.
+      const match = item.repeat ? occurrences(item,item.day,"9999-12-31",1)[0] : item
+      if (match) result.push({index,item:match})
       return
     }
     if (mode !== "day" && item.done) return

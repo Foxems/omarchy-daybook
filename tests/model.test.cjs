@@ -71,9 +71,25 @@ test("quick add resolves relative dates and rejects reversed durations", () => {
 
 test("Quick Add requires a start time for reminders, including at-start alerts", () => {
   assert.equal(parse("Tomorrow Coffee ~10m",day,false), null)
+  assert.equal(parse("Tomorrow 09:00 Coffee ~30m ~0m",day,false), null)
+  assert.equal(parse("Tomorrow 09:00 Coffee ~100000m",day,false), null)
   assert.equal(parse("Every Monday Coffee ~0m",day,false), null)
   assert.equal(parse("Tomorrow Coffee",day,false).time, "")
   assert.equal(parse("Tomorrow 00:00 Coffee ~0m",day,false).remind, 0)
+})
+
+test("a three-day lead fires once, while a daily series has one alarm per date", () => {
+  const {alarms} = require("../Agenda.js")
+  const today = "2026-12-14"
+  const item = {...parse("In 3 days 09:00 Trip ~4320m",today,false),id:"trip"}
+  const [alarm] = alarms([item],today,{})
+  assert.equal(alarm.at,Date.parse(today+"T09:00:00"))
+  const history = {[alarm.key]:{sent:alarm.at}}
+  assert.deepEqual(alarms([item],"2026-12-15",history),[])
+  const daily = {...parse("Every day 09:00 Walk ~10m",today,false),id:"walk"}
+  const dates = alarms([daily],today,{})
+  assert.equal(dates[1].at,Date.parse("2026-12-15T08:50:00"))
+  assert.notEqual(dates[0].key,dates[1].key)
 })
 
 test("series jump across gaps and support skipping, detaching and splitting", () => {
@@ -88,4 +104,16 @@ test("series jump across gaps and support skipping, detaching and splitting", ()
   assert.notEqual(done.id,item.id)
   assert.deepEqual(dates(change([item],march,null,true)[0]),["2026-01-31"])
   assert.equal(occurrences({...item,repeat:"day"},"2099-04-01","2099-04-30",1)[0].day,"2099-04-01")
+})
+
+test("search cannot complete an already detached or skipped date again", () => {
+  const {change} = require("../Agenda.js")
+  const first = {...parse("Every day Walk until 2028-03-01",day,false),id:"walk"}
+  const entries = change([first],first,{...first,done:true},false)
+  const search = items => rows(items,day,"search","walk","").map(r=>r.item)
+  const [done,next] = search(entries)
+  assert.equal(done.done,true)
+  assert.equal(next.day,"2028-03-01")
+  assert.deepEqual(search(change(entries,next,null,false)),[done])
+  assert.equal(parse("Away until 2028-03-01",day,false).title,"Away until 2028-03-01")
 })
