@@ -1,5 +1,14 @@
 # Daybook changes
 
+## 0.5.3
+
+- Click the bell to set a reminder, including 24 or 72 hours before an event. On all-day entries, Daybook asks for a start time.
+- Quick Add rejects duplicate or oversized reminder leads and keeps literal dates after "until" in non-repeating titles.
+- Search skips detached and deleted occurrences. Old notification actions no longer apply to rescheduled events.
+- Dragging stops if the agenda changes elsewhere. Saves above the 5,000-entry limit now show an error.
+- Calendar imports respect timed recurrence cutoffs and reject unsupported exceptions instead of silently changing the schedule.
+- No data migration or calendar adapter reinstall is required when upgrading from 0.5.2.
+
 ## 0.5.2
 
 - Month: holiday dots replace stars. Selected dates retain event colors, and today's outline stays distinct.

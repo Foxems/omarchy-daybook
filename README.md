@@ -18,9 +18,9 @@
 
 ## Install
 
-Daybook **0.5.2** targets Omarchy **4.6.1** with the stock clock on the bar and Python 3 installed. Calendar subscriptions and ICS exchange are optional. They require [one-time setup with uv and the pinned calendar lock](CALENDARS.md), including when upgrading from 0.5.0.
+Daybook **0.5.3** targets Omarchy **4.6.1** with the stock clock on the bar and Python 3 installed. Calendar subscriptions and ICS exchange are optional. They require [one-time setup with uv and the pinned calendar lock](CALENDARS.md), including when upgrading from 0.5.0.
 
-[What's new in 0.5.2](CHANGELOG.md): full-day shading, a live time marker, quieter holiday dots and a more spacious agenda.
+[What's new in 0.5.3](CHANGELOG.md): a clickable reminder bell, 24- and 72-hour alerts, and fixes for recurring events and calendar imports.
 
 ```sh
 omarchy plugin install https://github.com/Foxems/omarchy-daybook.git --enable
@@ -95,9 +95,9 @@ Dates and times are local. Relative dates use **today**, not the currently brows
 
 ## Reminders
 
-Use the bell dropdown on a timed entry for **off / at start / 5 / 10 / 15 / 30 / 60 minutes**, or add `~45m` in Quick Add for a custom lead of up to one week. Set a default under Settings → Notifications. No alerts are enabled by default.
+Click an entry title or press **N**, then click the **bell** or the dropdown beside it. Choose **At start**, **5 / 10 / 15 / 30 / 60 minutes before**, or scroll for **24 / 72 hours before**. On an all-day entry, choosing a reminder switches to **At a time** and asks for the event's start time. Enter it and click **Save**. Switching back to **All day** removes the reminder. Settings → Notifications → New event reminder sets a default for new timed entries only (initially off).
 
-Quick Add reminders require a start time. Use `Tomorrow 09:00 Coffee ~10m` for an alert at 08:50, or `Tomorrow Coffee` for an all-day entry without an alert.
+**One reminder per occurrence**, not a daily countdown. Quick Add accepts one lead in minutes, from `~0m` (at start) through `~10080m` (one week). `In 3 days 09:00 Trip ~1440m` alerts once, 24 hours before the trip. `Every day 09:00 Walk ~10m` creates a daily event with an 08:50 alert each day. Quick Add reminders require a start time.
 
 Daybook uses the bar clock, not an extra polling service. While the widget is enabled, due alerts are delivered in batches of up to five per minute. On wake or restart it catches up on the last 24 hours. **Snooze** uses your preferred 5, 10, 15 or 30 minutes. **Done** completes just that occurrence. Delivery history is shared across monitors. Times follow the current time zone.
 

@@ -10,7 +10,7 @@ ColumnLayout {
   id: root
   required property var planner
   readonly property var repo: planner.repository
-  readonly property string runningVersion: "0.5.2"
+  readonly property string runningVersion: "0.5.3"
   property string installed: ""
   property string confirm: ""
   signal dismiss()
