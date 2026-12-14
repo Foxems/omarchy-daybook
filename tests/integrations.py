@@ -86,6 +86,13 @@ with tempfile.TemporaryDirectory() as tmp:
                 for text in ("tea", "example.invalid", item["notes"], item["location"])
             )
         token = args[-1]
+        for change in ({"day": "2026-12-15"}, {"remind": 30}, {"until": "2026-12-13"}):
+            moved = json.loads(raw)
+            moved["items"][0].update(change)
+            daybook.agenda.write_text(json.dumps(moved))
+            assert daybook.run({"op": "action", "action": "done", "token": token}) == "stale"
+            assert json.loads(daybook.agenda.read_bytes()) == moved
+        daybook.agenda.write_bytes(raw)
         daybook.run({"op": "action", "action": "10", "token": token})
         daybook.run(alarm)
         assert send.call_count == 1
@@ -106,6 +113,22 @@ with tempfile.TemporaryDirectory() as tmp:
     for key in set(item) - {"id", "remind"}:
         assert new[0][key] == item[key], key
     assert len(exchange.merge(new, folder, False)) == 1
+    inbox = folder / "inbox.ics"
+    early = ics.replace(b"UNTIL=20270201T093000", b"UNTIL=20270201T080000")
+    inbox.write_bytes(early)
+    assert exchange.merge([], folder, False)[0]["until"] == "2027-01-31"
+    for exception in (
+        b"RDATE:20261216T093000",
+        b"RECURRENCE-ID:20261214T093000\r\nSTATUS:CANCELLED",
+    ):
+        inbox.write_bytes(ics.replace(b"END:VEVENT", exception + b"\r\nEND:VEVENT"))
+        try:
+            exchange.merge([], folder, False)
+        except ValueError as error:
+            assert "recurrence exception" in str(error)
+        else:
+            raise AssertionError("Unsupported recurrence silently discarded")
+    inbox.write_bytes(ics)
     (folder / "sources").mkdir()
     (folder / "sources/work.ics").write_bytes(ics)
     combined = exchange.merge(new, folder, True)

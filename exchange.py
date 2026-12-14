@@ -2,7 +2,7 @@
 
 import hashlib
 import re
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
 from icalendar import Calendar, Event
 
@@ -29,7 +29,7 @@ def export(items):
     for item in items:
         event = Event()
         event.add("uid", item["id"] + "@daybook")
-        event.add("dtstamp", datetime.now(timezone.utc))
+        event.add("dtstamp", datetime.now(UTC))
         event.add("summary", item["title"])
         event.add("dtstart", stamp(item["day"], item["time"]))
         if item.get("end"):
@@ -47,7 +47,7 @@ def export(items):
         if item.get("done"):
             event.add("x-daybook-done", "TRUE")
         if item.get("repeat"):
-            rule = dict(freq=rules[item["repeat"]], interval=item.get("interval", 1))
+            rule = {"freq": rules[item["repeat"]], "interval": item.get("interval", 1)}
             if item["repeat"] == "weekday":
                 rule["byday"] = weekdays
             if item.get("until"):
@@ -69,19 +69,19 @@ def parse_event(event, source):
     start = local(event.decoded("dtstart"))
     timed = isinstance(start, datetime)
     uid = str(event["uid"])
-    if not uid or len(uid) > 512 or "recurrence-id" in event:
-        raise ValueError("Invalid or overridden event")
+    if not uid or len(uid) > 512:
+        raise ValueError("Invalid event identifier")
     title = " ".join(str(event.get("summary", "")).split())
     if not title or len(title) > 180:
         raise ValueError("Invalid title")
     key = hashlib.sha256((source + "\n" + uid).encode()).hexdigest()[:32]
-    item = dict(
-        id="ics-" + key,
-        title=title,
-        day=start.isoformat()[:10],
-        time=start.strftime("%H:%M") if timed else "",
-        done=str(event.get("x-daybook-done")) == "TRUE",
-    )
+    item = {
+        "id": "ics-" + key,
+        "title": title,
+        "day": start.isoformat()[:10],
+        "time": start.strftime("%H:%M") if timed else "",
+        "done": str(event.get("x-daybook-done")) == "TRUE",
+    }
     if source:
         item["external"] = True
     if "dtend" in event or "duration" in event:
@@ -114,7 +114,13 @@ def parse_event(event, source):
         item["priority"] = "high" if n < 5 else "low" if n > 5 else "normal"
     if "rrule" in event:
         rule = event["rrule"]
-        if set(rule) - {"FREQ", "INTERVAL", "UNTIL", "BYDAY", "WKST"}:
+        if isinstance(rule, list) or set(rule) - {
+            "FREQ",
+            "INTERVAL",
+            "UNTIL",
+            "BYDAY",
+            "WKST",
+        }:
             raise ValueError("Unsupported rule")
         freq = str(rule["FREQ"][0])
         item["repeat"] = {v: k for k, v in rules.items() if k != "weekday"}[freq]
@@ -132,7 +138,11 @@ def parse_event(event, source):
             ]:
                 raise ValueError("Unsupported weekdays")
         if "UNTIL" in rule:
-            item["until"] = local(rule["UNTIL"][0]).isoformat()[:10]
+            cutoff = local(rule["UNTIL"][0])
+            if timed and isinstance(cutoff, datetime) and cutoff.time() < start.time():
+                # Daybook stores an inclusive date, not a time-of-day cutoff.
+                cutoff -= timedelta(days=1)
+            item["until"] = cutoff.isoformat()[:10]
     if "exdate" in event:
         skips = event["exdate"]
         item["skip"] = [
@@ -164,6 +174,9 @@ def merge(items, folder, refresh):
             raise ValueError("Invalid calendar")
         cal = Calendar.from_ical(data)
         for event in cal.walk("VEVENT"):
+            # Skipping a cancelled override would resurrect its occurrence.
+            if any(key in event for key in ("recurrence-id", "rdate", "exrule")):
+                raise ValueError("Unsupported recurrence exception")
             if str(event.get("status")) == "CANCELLED":
                 continue
             item = parse_event(event, str(path.relative_to(sources)) if refresh else "")

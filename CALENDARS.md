@@ -19,7 +19,7 @@ In Settings, scroll down to **Open data folder**. The default is `~/.local/share
 
 - **Export** writes `daybook.ics` in that folder, replacing the previous export. This includes the displayed calendars, including external entries. Keep it private.
 - **Import** reads `inbox.ics` there. Click twice to confirm. It adds editable copies; reimporting the same UID will not overwrite edits. Use subscriptions instead for changing calendars.
-- Use a JSON backup, not an ICS export, for a lossless restore. ICS uses `VEVENT` for both tasks and meetings. Daybook exports floating local times, date-only entries, titles, notes, categories, priority, supported recurrence rules and exceptions. Alarms, pins, colors and settings are not transferred.
+- Use a JSON backup, not an ICS export, for a lossless restore. ICS uses `VEVENT` for both tasks and meetings. Daybook exports floating local times, date-only entries, titles, notes, categories, priority, supported recurrence rules and exceptions. Entry colors and completion use Daybook-specific fields that other apps may ignore. Alarms, pins and settings are not transferred.
 
 Import supports single-day events, daily, weekly, weekdays, monthly and yearly repeats with intervals, end dates and exclusion dates. Zoned start times are converted to the current local zone, not kept linked to a foreign zone across DST changes. Multi-day events, overridden instances, count-based rules and complex recurrences are not supported. Unsupported rules can reject a whole import; filter those events in the provider rather than editing the live agenda. `VTODO` is not imported.
 
